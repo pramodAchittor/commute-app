@@ -1,12 +1,12 @@
 [
-  {"q": "leave for work at 6 am tomorrow", "mode": "leave", "day": "+1", "time": "06:00", "minOptions": 3},
-  {"q": "leave for work at 6 am",          "mode": "leave", "time": "06:00", "minOptions": 3},
-  {"q": "work by 8 tomorrow",              "mode": "arrive", "day": "+1", "time": "08:00", "minOptions": 3},
-  {"q": "work by 9:30am tomorrow",         "mode": "arrive", "day": "+1", "time": "09:30", "minOptions": 3},
-  {"q": "work at 7:15 tomorrow",           "mode": "leave", "day": "+1", "time": "07:15", "minOptions": 3},
-  {"q": "arrive tomorrow 5;30 pm to home", "mode": "arrive", "day": "+1", "time": "17:30", "minOptions": 2},
-  {"q": "home by 6:30pm tomorrow",         "mode": "arrive", "day": "+1", "time": "18:30", "minOptions": 2},
-  {"q": "leave for home at 5pm tomorrow",  "mode": "leave", "day": "+1", "time": "17:00", "minOptions": 2},
-  {"q": "home 6pm friday",                 "mode": "arrive", "time": "18:00", "minOptions": 2},
-  {"q": "work now",                        "mode": "now", "minOptions": 1}
+  {"q": "leave for work at 6 am tomorrow", "mode": "leave", "day": "+1", "time": "06:00", "minOptions": 3, "pref": true},
+  {"q": "leave for work at 6 am", "mode": "leave", "time": "06:00", "minOptions": 3, "pref": true},
+  {"q": "work by 8 tomorrow", "mode": "arrive", "day": "+1", "time": "08:00", "minOptions": 3, "pref": true},
+  {"q": "work by 9:30am tomorrow", "mode": "arrive", "day": "+1", "time": "09:30", "minOptions": 3, "pref": true},
+  {"q": "work at 7:15 tomorrow", "mode": "leave", "day": "+1", "time": "07:15", "minOptions": 3, "pref": true},
+  {"q": "arrive tomorrow 5;30 pm to home", "mode": "arrive", "day": "+1", "time": "17:30", "minOptions": 2, "pref": true},
+  {"q": "home by 6:30pm tomorrow", "mode": "arrive", "day": "+1", "time": "18:30", "minOptions": 2, "pref": true},
+  {"q": "leave for home at 5pm tomorrow", "mode": "leave", "day": "+1", "time": "17:00", "minOptions": 2, "pref": true},
+  {"q": "home 6pm friday", "mode": "arrive", "time": "18:00", "minOptions": 2, "pref": true},
+  {"q": "work now", "mode": "now", "minOptions": 1}
 ]

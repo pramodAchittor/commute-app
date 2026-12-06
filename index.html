@@ -42,7 +42,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:14p
 header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center}
 .ask{display:flex;gap:8px;margin:8px 0 12px}
-.ask input{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.askbox{flex:1;position:relative;display:flex}
+.ask input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 44px 0 14px;font-size:16px}
+.ask .clr{position:absolute;right:4px;top:4px;width:40px;height:40px;padding:0;border-radius:999px;background:transparent;color:var(--mut);font-size:22px;font-weight:400;line-height:1}
+.ask .clr[hidden]{display:none}
 .ask button{height:48px;padding:0 16px;border-radius:14px;border:0;background:var(--acc);color:var(--accInk);font-weight:600}
 .lbl{font-size:13px;color:var(--mut);margin:12px 0 6px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -65,7 +68,7 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 </header>
 
 <form class="ask" id="askForm" autocomplete="off">
-  <input id="ask" placeholder="work by 8 · home now · work at 7:15" aria-label="Ask in words" enterkeyhint="go">
+  <span class="askbox"><input id="ask" placeholder="work by 8 · home now · work at 7:15" aria-label="Ask in words" enterkeyhint="go"><button type="button" class="clr" id="askClear" aria-label="Clear" hidden>×</button></span>
   <button type="submit">Go</button>
 </form>
 
@@ -326,6 +329,9 @@ function setMode(m,time){
 }
 $('#planBtn').addEventListener('click',()=>plan(true));
 $('#whenDate').addEventListener('change',renderCarAt);
+const syncClear=()=>{$('#askClear').hidden=!$('#ask').value};
+$('#ask').addEventListener('input',syncClear);
+$('#askClear').addEventListener('click',()=>{$('#ask').value='';syncClear();$('#ask').focus()});
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#ask').value.trim();if(!q)return;if(parseAsk(q)){$('#ask').blur();plan(true)}});
 
 // "work by 8", "home now", "work at 7:15", "arrive tomorrow 5;30 pm to home", "home 6pm friday"
@@ -451,6 +457,10 @@ async function advisories(){
 
 // ---------- planner ----------
 const walkMin=(a,b)=>Math.max(1,Math.round(hav(a,b)*1.3/S.walk*60))+1;
+// preferred station for a place (Settings): for a car place, the park-and-ride lot; otherwise the one you walk to
+const prefSt=f=>f&&f.stn&&ST[f.stn]&&!S.off.includes(f.stn)?ST[f.stn]:null;
+function walkFor(f,n){const p=prefSt(f);return p&&hav(f,p)<=2.5?[p]:walkStations(f).slice(0,n)}
+function withPref(list,f){const p=prefSt(f);return p&&!list.includes(p)?[p,...list]:list}
 function walkStations(p){return STATIONS.map(s=>({s,km:hav(p,s)})).filter(x=>x.km<=1.6).sort((a,b)=>a.km-b.km).slice(0,2).map(x=>x.s)}
 function driveStations(carEnd,other){
   const base=hav(carEnd,other);
@@ -510,8 +520,8 @@ async function planDriveOnly(from,to,when,arrive,only){
 }
 
 async function planOut(from,to,when,arrive){
-  const cands=driveStations(from,to);
-  const egress=walkStations(to).slice(0,1);
+  const cands=withPref(driveStations(from,to),from);
+  const egress=walkFor(to,1);
   const [dm,driveAll]=await Promise.all([driveModel([from],cands,when),planDriveOnly(from,to,when,arrive)]);
   const opts=[...driveAll];
   await Promise.all(cands.flatMap((s,i)=>egress.map(async e=>{
@@ -536,13 +546,13 @@ function outOpt(s,e,t,leave,d,w,to){
   const segs=[{k:'drive',a:leave,b:addMin(leave,d),to:s.name+' BART',dest:s},{k:'park',a:addMin(leave,d),b:addMin(leave,d+S.park),txt:'Park, walk to platform'}];
   if(t.dep>segs[1].b)segs.push({k:'wait',a:segs[1].b,b:t.dep,at:s.abbr});
   segs.push(...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w),to:to.label,dest:to,fromSt:e});
-  return mkOpt({id:s.abbr+e.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`Drive to ${s.name}`});
+  return mkOpt({id:s.abbr+e.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`Drive to ${s.name}`,pref:s.abbr===S.favs.find(f=>f.id===S.from)?.stn});
 }
 
 async function planBack(from,to,when,arrive){
   // walk to a nearby station, BART to the car's station, drive home
-  const access=walkStations(from).slice(0,1);
-  let cands=driveStations(to,from);
+  const access=walkFor(from,1);
+  let cands=withPref(driveStations(to,from),to);
   const ca=carFor(localDate(when));const carSt=ca&&ST[ca]?ST[ca]:null;
   if(carSt)cands=[carSt];
   const opts=[];
@@ -565,17 +575,17 @@ async function planBack(from,to,when,arrive){
 function backOpt(a,s,t,w,d,from,to){
   const leave=addMin(t.dep,-w);
   const segs=[{k:'walk',a:leave,b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'park',a:t.arr,b:addMin(t.arr,3),txt:'Walk to your car'},{k:'drive',a:addMin(t.arr,3),b:addMin(t.arr,3+d),to:to.label,dest:to}];
-  return mkOpt({id:a.abbr+s.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`BART to ${s.name}`});
+  return mkOpt({id:a.abbr+s.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`BART to ${s.name}`,pref:s.abbr===to.stn});
 }
 
 async function planTransit(from,to,when,arrive){
-  const A=walkStations(from),E=walkStations(to);const opts=[];
+  const A=walkFor(from,2),E=walkFor(to,2);const opts=[];
   if(!A.length||!E.length)return planDriveOnly(from,to,when,arrive);
   await Promise.all(A.flatMap(a=>E.map(async e=>{
     if(a.abbr===e.abbr)return;
     const w1=walkMin(from,a),w2=walkMin(e,to);
     const trips=arrive?await bartArriveBy(a.abbr,e.abbr,addMin(when,-w2),3):(await bartTrips(a.abbr,e.abbr,'depart',addMin(when,w1),0,3)).filter(t=>t.dep>=addMin(when,w1));
-    for(const t of trips.slice(0,2)){const segs=[{k:'walk',a:addMin(t.dep,-w1),b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w2),to:to.label,dest:to,fromSt:e}];opts.push(mkOpt({id:a.abbr+e.abbr+t.dep.getTime(),kind:'transit',station:a.abbr,segs,trip:t,fare:t.fare,title:`BART from ${a.name}`}))}
+    for(const t of trips.slice(0,2)){const segs=[{k:'walk',a:addMin(t.dep,-w1),b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w2),to:to.label,dest:to,fromSt:e}];opts.push(mkOpt({id:a.abbr+e.abbr+t.dep.getTime(),kind:'transit',station:a.abbr,segs,trip:t,fare:t.fare,title:`BART from ${a.name}`,pref:a.abbr===from.stn||e.abbr===to.stn}))}
   })));
   return rank(opts,arrive);
 }
@@ -584,11 +594,13 @@ async function planTransit(from,to,when,arrive){
 // Extra driving costs ~45 s per minute beyond the closest station's drive: the same train boarded near
 // home beats chasing it 45 min up the freeway, and a far station has to save real time to be shown.
 const DRIVE_PENALTY=0.75;
+// a preferred park-and-ride station (e.g. where you get a seat) is worth this many minutes
+const PREF_BONUS=10;
 const driveMins=o=>o.segs.filter(s=>s.k==='drive').reduce((t,s)=>t+mins(s.a,s.b),0);
 function rank(opts,arrive){
   const pnr=opts.filter(o=>o.kind==='pnr');const minDrive=pnr.length?Math.min(...pnr.map(driveMins)):0;
   const extra=o=>o.kind==='pnr'?Math.max(0,driveMins(o)-minDrive):0;
-  const score=o=>(arrive?-o.leave.getTime():o.arrive.getTime())+extra(o)*DRIVE_PENALTY*MIN+o.total*1000;
+  const score=o=>(arrive?-o.leave.getTime():o.arrive.getTime())+extra(o)*DRIVE_PENALTY*MIN-(o.pref?PREF_BONUS*MIN:0)+o.total*1000;
   const all=[...new Map(opts.map(o=>[o.id,o])).values()].sort((a,b)=>score(a)-score(b));
   // the same physical train boarded at different stations is one choice: keep the best, note the rest
   const seen=new Map(),uniq=[];
@@ -633,9 +645,9 @@ function render(r,from,to,when,arrive){
   const{top,drive}=r;const st=$('#status'),res=$('#results');
   if(!top.length){st.textContent='';res.innerHTML=`<div class="empty">No BART trips found for that time. BART may not be running then — try another time.</div>`;return}
   st.textContent=`${from.label} → ${to.label} · ${arrive?'arrive by '+fmt(when)+dayTag(when):mode==='leave'?'leave '+fmt(when)+dayTag(when):'leaving now'}`;
-  const labels=top.map((o,i)=>i===0?(arrive?'Latest departure':'Fastest'):'');
+  const labels=top.map((o,i)=>i===0?'Top pick':'');
   res.innerHTML=top.map((o,i)=>{
-    const tags=[labels[i]&&`<span class="badge">${labels[i]}</span>`,o.total<top[0].total&&i!==0&&'<span class="badge soft">Shorter trip</span>',o.kind==='drive'&&'<span class="badge soft">No train</span>'].filter(Boolean).join('');
+    const tags=[labels[i]&&`<span class="badge">${labels[i]}</span>`,o.total<top[0].total&&i!==0&&'<span class="badge soft">Shorter trip</span>',o.kind==='drive'&&'<span class="badge soft">No train</span>',o.pref&&'<span class="badge soft">Preferred</span>'].filter(Boolean).join('');
     return`<article class="opt" data-id="${esc(o.id)}">
       <div class="rank">Option ${i+1} · ${esc(o.title)} ${tags}</div>
       <div class="head"><div class="big"><small>Leave</small>${fmt(o.leave)}</div><div class="arr">arrive <b>${fmt(o.arrive)}</b><br>${o.total} min door to door</div></div>
@@ -683,7 +695,12 @@ function renderSettings(){
   $('#favList').innerHTML=S.favs.map((f,i)=>`<div class="fav" data-i="${i}">
     <div class="row"><input type="text" data-f="label" value="${esc(f.label)}" aria-label="Name" style="max-width:140px"><label class="ck"><input type="checkbox" data-f="car" ${f.car?'checked':''}> Car here</label><button class="btn" data-del="${i}" aria-label="Remove ${esc(f.label)}">Remove</button></div>
     <div class="row"><input type="text" data-f="address" value="${esc(f.address)}" placeholder="Street address" aria-label="Address"><button class="btn" data-geo="${i}">Find</button></div>
-    <div class="geo">${f.lat!=null?`Located at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`:'Not located yet — enter an address and tap Find'}</div></div>`).join('');
+    <div class="geo">${f.lat!=null?`Located at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`:'Not located yet — enter an address and tap Find'}</div>
+    <label class="geo">${f.car?'Preferred park-and-ride station':'Preferred station to walk to'}
+      <select data-f="stn" style="display:block;margin-top:4px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px;max-width:100%">
+        <option value="">Let the planner choose</option>
+        ${(f.lat!=null?[...STATIONS].sort((a,b)=>hav(f,a)-hav(f,b)):STATIONS).map(st=>`<option value="${st.abbr}" ${f.stn===st.abbr?'selected':''}>${esc(st.name)}${f.lat!=null?` · ${hav(f,st).toFixed(1)} km`:''}</option>`).join('')}
+      </select></label></div>`).join('');
   $('#sPark').value=S.park;$('#sParkDest').value=S.parkDest;$('#sWalk').value=S.walk;$('#sTraffic').value=S.traffic;$('#sKey').value=S.key;
   $('#stnList').innerHTML=STATIONS.filter(s=>!['SFIA','MLBR','SBRN','SSAN','COLM','DALY','BALB','GLEN','24TH','16TH','CIVC','POWL','MONT','EMBR'].includes(s.abbr)).map(s=>`<label><input type="checkbox" data-stn="${s.abbr}" ${S.off.includes(s.abbr)?'':'checked'}>${esc(s.name)}</label>`).join('');
 }
@@ -698,6 +715,7 @@ $('#settings').addEventListener('input',e=>{
   if(t.id==='sKey'){S.key=t.value.trim();gmaps=null}
   save();
 });
+$('#settings').addEventListener('change',e=>{const t=e.target,box=t.closest('.fav');if(box&&t.dataset.f==='stn'){S.favs[+box.dataset.i].stn=t.value||null;save()}});
 $('#settings').addEventListener('click',async e=>{
   const g=e.target.closest('[data-geo]'),d=e.target.closest('[data-del]');
   if(d){S.favs.splice(+d.dataset.del,1);save();renderSettings();return}

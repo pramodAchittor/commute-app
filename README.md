@@ -47,6 +47,7 @@ Then on your iPhone: open the URL in Safari → Share → **Add to Home Screen**
 - Parking at destination when driving all the way (default 10 min)
 - Walking speed
 - Stations to exclude (for example, if a lot is usually full by the time you'd get there)
+- Preferred station for each place: a park-and-ride lot for Home (for example Warm Springs, where you get a seat) and the station you walk to for Work (for example Montgomery). Preferred options rank about 10 minutes ahead and show a "Preferred" badge.
 - Copy setup link: moves your favorites to another device
 
 ## Eval

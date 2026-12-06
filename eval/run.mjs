@@ -67,6 +67,13 @@ for (const c of cases) {
     const near = all.filter(x => dmin(x) - closest <= 10), gain = mode === 'arrive' ? (o.leave - Math.max(...near.map(x => x.leave))) / 60000 : (Math.min(...near.map(x => x.arrive)) - o.arrive) / 60000;
     if (near.length && gain < 8) problems.push(`[${o.title} ${fmt(o.leave)}] drives ${Math.round(dmin(o) - closest)} extra min to save ${Math.round(gain)} min`);
   }
+  // preferred stations (Settings): the top pick should board/alight there unless the case says otherwise
+  if (c.pref && top[0]) {
+    const f = t.fav(w.__lastPlan.from.id), to = t.fav(w.__lastPlan.to.id), legs = top[0].trip?.legs || [];
+    const o = legs[0]?.o, d = legs[legs.length - 1]?.d, want = [f.stn, to.stn];
+    if (!legs.length) problems.push('top pick has no train');
+    else { if (want[0] && o !== want[0]) problems.push(`top pick boards at ${o}, preferred ${want[0]}`); if (want[1] && d !== want[1]) problems.push(`top pick gets off at ${d}, preferred ${want[1]}`); }
+  }
   if (when && top.length && mode === 'leave') { const gap = (Math.min(...top.map(o => o.leave)) - when) / 60000; if (gap > 45) problems.push(`first option leaves ${Math.round(gap)} min after asked time`); }
   if (when && top.length && mode === 'arrive') { const gap = (when - Math.max(...top.map(o => o.arrive))) / 60000; if (gap > 45) problems.push(`best option arrives ${Math.round(gap)} min early`); }
   w.toasts.filter(x => x.startsWith('ERR')).forEach(x => problems.push(x.slice(0, 120)));
