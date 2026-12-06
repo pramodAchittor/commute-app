@@ -248,6 +248,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MIN=60000;
 const addMin=(d,m)=>new Date(d.getTime()+m*MIN);
+const dayTag=d=>{const t=new Date();t.setHours(0,0,0,0);const k=Math.round((new Date(d).setHours(0,0,0,0)-t)/864e5);return k===0?'':k===1?' tomorrow':' '+d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})};
 const fmt=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?(AM|PM)/i,(m,p)=>p.toLowerCase()==='am'?'a':'p');
 const mins=(a,b)=>Math.round((b-a)/MIN);
 const hav=(a,b)=>{const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r;const x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
@@ -263,9 +264,9 @@ let S;
 // The Google key is never put in the URL.
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
-const snap=()=>({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off,carAt:S.carAt}});
+const snap=()=>({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off,carAt:S.carAt,carAtDay:S.carAtDay}});
 const hasData=o=>o&&Array.isArray(o.favs)&&o.favs.some(f=>f.lat!=null);
-function applySnap(j){S.favs=j.favs;const o=j.opts||{};for(const k of ['park','parkDest','walk','traffic','off','carAt'])if(k in o)S[k]=o[k]}
+function applySnap(j){S.favs=j.favs;const o=j.opts||{};for(const k of ['park','parkDest','walk','traffic','off','carAt','carAtDay'])if(k in o)S[k]=o[k]}
 function load(){try{S={...DEF,...JSON.parse(localStorage.getItem('commute.v1')||'{}')}}catch{S={...DEF}}}
 let storeOK=true;
 function save(){
@@ -302,10 +303,13 @@ function defaultFrom(){
   const others=S.favs.filter(f=>f.id!==S.to);
   S.from=(others.find(f=>f.car!==to.car)||others[0]||{}).id||null;
 }
+// the remembered car station only counts on the day you parked there
+const selDay=()=>mode==='now'?localDate(new Date()):($('#whenDate').value||localDate(new Date()));
+const carFor=day=>S.carAt&&(S.carAtDay||localDate(new Date()))===day?S.carAt:null;
 function renderCarAt(){
-  const el=$('#carAt');const from=fav(S.from),to=fav(S.to);
-  if(S.carAt&&ST[S.carAt]&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>Your car is at <b>${esc(ST[S.carAt].name)}</b> BART</span><button type="button" id="clearCar">Not there</button>`}
-  else if(S.carAt==='drove'&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>You drove in today</span><button type="button" id="clearCar">Clear</button>`}
+  const el=$('#carAt');const from=fav(S.from),to=fav(S.to);const carAt=carFor(selDay());
+  if(carAt&&ST[carAt]&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>Your car is at <b>${esc(ST[carAt].name)}</b> BART</span><button type="button" id="clearCar">Not there</button>`}
+  else if(carAt==='drove'&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>You drove in today</span><button type="button" id="clearCar">Clear</button>`}
   else el.hidden=true;
 }
 $('#toChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.to=b.dataset.id;if(S.from===S.to)S.from=null;S.from=null;save();renderPickers();plan()});
@@ -313,7 +317,7 @@ $('#fromSel').addEventListener('change',e=>{S.from=e.target.value;save();renderC
 $('#carAt').addEventListener('click',e=>{if(e.target.id==='clearCar'){S.carAt=null;save();renderCarAt();plan()}});
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 function setMode(m,time){
-  mode=m;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  mode=m;setTimeout(renderCarAt);document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
   $('#whenRow').hidden=m==='now';
   if(m!=='now'){
     const d=time||(()=>{const t=new Date();if(m==='arrive'){t.setMinutes(0);t.setHours(t.getHours()+(t.getHours()<7?0:1));if(t.getHours()<7)t.setHours(8)}else{t.setMinutes(Math.ceil(t.getMinutes()/5)*5)}return t})();
@@ -321,24 +325,39 @@ function setMode(m,time){
   }
 }
 $('#planBtn').addEventListener('click',()=>plan(true));
+$('#whenDate').addEventListener('change',renderCarAt);
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#ask').value.trim();if(!q)return;if(parseAsk(q)){$('#ask').blur();plan(true)}});
 
-// "work by 8", "home now", "work at 7:15", "to apartment by 6pm tomorrow"
+// "work by 8", "home now", "work at 7:15", "arrive tomorrow 5;30 pm to home", "home 6pm friday"
 function parseAsk(q){
-  const s=q.toLowerCase();
-  const f=[...S.favs].sort((a,b)=>b.label.length-a.label.length).find(x=>s.includes(x.label.toLowerCase()));
+  const s0=q.toLowerCase();
+  const f=[...S.favs].sort((a,b)=>b.label.length-a.label.length).find(x=>s0.includes(x.label.toLowerCase()));
   if(!f){toast('Say one of: '+S.favs.map(x=>x.label).join(', '));return false}
   S.to=f.id;S.from=null;
-  const m=s.match(/\b(by|before|at|leaving at|leave at|arrive by|reach by)\s*(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a\b|p\b)?/);
-  if(m){
-    let h=+m[2],mi=+(m[3]||0);const ap=m[4];
-    if(h>12&&!m[3]&&m[2].length>=3){mi=h%100;h=Math.floor(h/100)}
-    if(ap&&ap[0]==='p'&&h<12)h+=12;else if(ap&&ap[0]==='a'&&h===12)h=0;else if(!ap&&h>=1&&h<=4)h+=12;
-    const d=new Date();d.setHours(h,mi,0,0);
-    if(/tomorrow/.test(s)||d<addMin(new Date(),-5))d.setDate(d.getDate()+1);
-    setMode(/by|before/.test(m[1])?'arrive':'leave',d);
-  }else setMode('now');
+  const r=parseWhen(s0.replace(f.label.toLowerCase(),' '),f);
+  if(r)setMode(r.mode,r.d);else setMode('now');
   save();renderPickers();return true;
+}
+// pure: text (place name removed) + destination -> {mode,d} or null for "now"
+function parseWhen(s,dest,now=new Date()){
+  const m=s.match(/(?:^|[^\d])(\d{1,2})(?:\s*[:;.]\s*(\d{2})|(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?(?![\d])/);
+  if(!m||/\bnow\b/.test(s)&&!/\b(by|at|before|arrive|leave)\b/.test(s))return null;
+  let h=+m[1],mi=+(m[2]||m[3]||0);const ap=m[4]?m[4][0]:null;
+  if(h>23||mi>59)return null;
+  if(ap==='p'&&h<12)h+=12;else if(ap==='a'&&h===12)h=0;
+  else if(!ap&&h>=1&&h<=11){
+    // no am/pm: heading to a car place (home) means evening; otherwise 5-11 is morning, 1-4 afternoon
+    if(dest&&dest.car)h+=12;else if(h<=4)h+=12;
+  }
+  const d=new Date(now);d.setHours(h,mi,0,0);
+  const days=['sun','mon','tue','wed','thu','fri','sat'];
+  const wd=s.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/);
+  if(/\b(tomorrow|tmrw|tmr|tom)\b/.test(s))d.setDate(d.getDate()+1);
+  else if(wd){let k=(days.indexOf(wd[1])-now.getDay()+7)%7;if(k===0&&d<addMin(now,-5))k=7;d.setDate(d.getDate()+k)}
+  else if(!/\btoday\b/.test(s)&&d<addMin(now,-5))d.setDate(d.getDate()+1);
+  const arriveWords=/\b(by|before|arrive|arriving|arrival|reach|get (there|home|to)|be (home|there|at|in))\b/;
+  const leaveWords=/\b(at|leave|leaving|depart|departing|start|starting)\b/;
+  return{mode:arriveWords.test(s)||!leaveWords.test(s)?'arrive':'leave',d};
 }
 
 // ---------- data: drive times ----------
@@ -450,7 +469,7 @@ async function plan(scroll){
   let when=new Date();
   if(mode!=='now'){const[h,m]=$('#whenTime').value.split(':').map(Number);const[y,mo,d]=$('#whenDate').value.split('-').map(Number);if(isNaN(h)){toast('Pick a time');return}when=new Date(y,mo-1,d,h,m)}
   const arrive=mode==='arrive';
-  st.textContent=`Checking ${from.label} → ${to.label} ${arrive?'arriving by '+fmt(when):mode==='leave'?'leaving '+fmt(when):'leaving now'}…`;
+  st.textContent=`Checking ${from.label} → ${to.label} ${arrive?'arriving by '+fmt(when)+dayTag(when):mode==='leave'?'leaving '+fmt(when)+dayTag(when):'leaving now'}…`;
   res.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
   advisories().then(a=>{if(a.length&&my===planSeq)$('#alerts').innerHTML=a.map(t=>`<div class="alert"><b>BART advisory:</b> ${esc(t)}</div>`).join('')});
   let opts=[];
@@ -514,7 +533,7 @@ async function planBack(from,to,when,arrive){
   // walk to a nearby station, BART to the car's station, drive home
   const access=walkStations(from).slice(0,1);
   let cands=driveStations(to,from);
-  const carSt=S.carAt&&ST[S.carAt]?ST[S.carAt]:null;
+  const ca=carFor(localDate(when));const carSt=ca&&ST[ca]?ST[ca]:null;
   if(carSt)cands=[carSt];
   const opts=[];
   if(!carSt)opts.push(...(await planDriveOnly(from,to,when,arrive)).map(o=>(o.title='Drive (if your car is here)',o)));
@@ -600,7 +619,7 @@ function directionsLink(o){
 function render(r,from,to,when,arrive){
   const{top,drive}=r;const st=$('#status'),res=$('#results');
   if(!top.length){st.textContent='';res.innerHTML=`<div class="empty">No BART trips found for that time. BART may not be running then — try another time.</div>`;return}
-  st.textContent=`${from.label} → ${to.label} · ${arrive?'arrive by '+fmt(when):mode==='leave'?'leave '+fmt(when):'leaving now'}`;
+  st.textContent=`${from.label} → ${to.label} · ${arrive?'arrive by '+fmt(when)+dayTag(when):mode==='leave'?'leave '+fmt(when)+dayTag(when):'leaving now'}`;
   const labels=top.map((o,i)=>i===0?(arrive?'Latest departure':'Fastest'):'');
   res.innerHTML=top.map((o,i)=>{
     const tags=[labels[i]&&`<span class="badge">${labels[i]}</span>`,o.total<top[0].total&&i!==0&&'<span class="badge soft">Shorter trip</span>',o.kind==='drive'&&'<span class="badge soft">No train</span>'].filter(Boolean).join('');
@@ -621,7 +640,7 @@ $('#results').addEventListener('click',e=>{
   const b=e.target.closest('[data-take]');if(!b)return;
   const o=window.__lastPlan?.opts.all.find(x=>x.id===b.dataset.take);if(!o)return;
   const from=window.__lastPlan.from,to=window.__lastPlan.to;
-  if(from.car&&!to.car){S.carAt=o.kind==='drive'?'drove':o.station;save();toast(o.kind==='drive'?'Got it — driving in today':`Got it — car at ${ST[o.station].name} for the trip home`)}
+  if(from.car&&!to.car){S.carAt=o.kind==='drive'?'drove':o.station;S.carAtDay=localDate(o.leave);save();toast(o.kind==='drive'?'Got it — driving in today':`Got it — car at ${ST[o.station].name} for the trip home`)}
   else if(!from.car&&to.car){S.carAt=null;save();toast('Have a good trip home')}
   renderCarAt();
 });

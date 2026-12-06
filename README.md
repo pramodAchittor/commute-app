@@ -4,7 +4,7 @@ A phone web app that answers "how do I get to work right now?" or "how do I get 
 
 ## What it does
 
-- **Where to**: tap a favorite (Work, Home, Apartment), or type `work by 8`, `home now`, `work at 7:15 tomorrow`.
+- **Where to**: tap a favorite (Work, Home, Apartment), or type `work by 8`, `home now`, `work at 7:15 tomorrow`, `arrive tomorrow 5:30 pm to home`, `home 6pm friday`.
 - **When**: Leave now, Leave at a time, or Arrive by a time.
 - **Options considered** for Home → Work:
   - Drive to any BART station along the corridor (Warm Springs, Fremont, Union City, South Hayward, Hayward, Bay Fair, San Leandro, Coliseum, Fruitvale, Lake Merritt, West Oakland, downtown Oakland…), park, take BART, walk to the office.
