@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Commute">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Commute</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, glanceable, decisive — a departure board you read in two seconds
+   IDEA: a ticket stub per option: leave-by time large, a proportional strip of legs
+   PICTURE: the three ranked stubs themselves, each with its colored leg strip
+   COLOUR & TYPE: white / near-black, one electric-blue accent, BART line colors on train legs; Archivo for times, Inter for text
+   LAYOUT: single phone column — where to, when, then the three options */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--card:light-dark(#f4f5f7,#1a1d23);--ink:light-dark(#111318,#eef0f4);--mut:light-dark(#5f6672,#9aa2b0);--line:light-dark(#e2e5ea,#2a2f38);--acc:light-dark(#1f5eff,#6f97ff);--accInk:#fff;--drive:light-dark(#3b4250,#8b93a3);--walk:light-dark(#9aa1ad,#6b7280);--warn:light-dark(#b42318,#ff8a7a);--ok:light-dark(#0b7a47,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left);overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+h1,h2,.num{font-family:Archivo,Inter,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 0 6px}
+header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center}
+.ask{display:flex;gap:8px;margin:8px 0 12px}
+.ask input{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.ask button{height:48px;padding:0 16px;border-radius:14px;border:0;background:var(--acc);color:var(--accInk);font-weight:600}
+.lbl{font-size:13px;color:var(--mut);margin:12px 0 6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.from{font-size:14px;color:var(--mut);margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.from select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:15px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:14px;padding:4px;gap:4px}
+.seg button{height:40px;border:0;border-radius:10px;background:transparent;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.when{display:flex;gap:8px;margin-top:8px;align-items:center}
+.when input{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.go{width:100%;height:52px;margin-top:14px;border:0;border-radius:14px;background:var(--acc);color:var(--accInk);font-weight:700;font-size:17px}
+.carat{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--card);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.carat button{border:0;background:none;color:var(--acc);font-weight:600;min-height:32px}
+</style>
+<header>
+  <h1>Commute</h1>
+  <button class="icon-btn" id="openSettings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<form class="ask" id="askForm" autocomplete="off">
+  <input id="ask" placeholder="work by 8 · home now · work at 7:15" aria-label="Ask in words" enterkeyhint="go">
+  <button type="submit">Go</button>
+</form>
+
+<div class="lbl">Where to</div>
+<div class="chips" id="toChips"></div>
+<div class="from">from <select id="fromSel" aria-label="Starting point"></select></div>
+
+<div class="lbl">When</div>
+<div class="seg" role="group" aria-label="Timing">
+  <button type="button" data-mode="now" aria-pressed="true">Leave now</button>
+  <button type="button" data-mode="leave" aria-pressed="false">Leave at</button>
+  <button type="button" data-mode="arrive" aria-pressed="false">Arrive by</button>
+</div>
+<div class="when" id="whenRow" hidden>
+  <input type="time" id="whenTime" aria-label="Time" step="300">
+  <input type="date" id="whenDate" aria-label="Date">
+</div>
+<div class="carat" id="carAt" hidden></div>
+<button class="go" id="planBtn" type="button">Show my top 3</button>
+
+<style>
+.status{margin:18px 0 6px;font-size:14px;color:var(--mut);min-height:20px}
+.alert{margin:10px 0;padding:10px 12px;border-radius:12px;background:light-dark(#fff1ef,#3a1d1a);color:var(--warn);font-size:14px}
+.opt{background:var(--card);border-radius:18px;padding:16px;margin:12px 0;position:relative}
+.opt .rank{font-size:12px;font-weight:600;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--acc);color:var(--accInk)}
+.badge.soft{background:var(--line);color:var(--ink)}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:6px;flex-wrap:wrap}
+.big{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(30px,9vw,40px);line-height:1;white-space:nowrap}
+.big small{font-size:15px;font-weight:600;color:var(--mut);margin-right:6px;font-family:Inter,sans-serif}
+.arr{text-align:right;font-size:15px;color:var(--mut);white-space:nowrap}
+.arr b{color:var(--ink);font-family:Archivo,sans-serif;font-size:20px}
+.cd{margin-top:6px;font-size:14px;font-weight:600}
+.cd:empty{display:none}
+.cd.late{color:var(--warn)}.cd.ok{color:var(--ok)}
+.strip{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:14px 0 4px;gap:2px}
+.strip i{display:block;height:100%}
+.strip .drive{background:var(--drive)}.strip .walk{background:repeating-linear-gradient(90deg,var(--walk) 0 4px,transparent 4px 7px)}
+.strip .wait,.strip .park{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px)}
+.steps{list-style:none;padding:0;margin:12px 0 0}
+.steps li{display:grid;grid-template-columns:56px 18px minmax(0,1fr);gap:8px;padding:6px 0;font-size:15px;align-items:start}
+.steps .t{font-family:Archivo,sans-serif;font-weight:700;white-space:nowrap;text-align:right;font-size:14px;padding-top:1px}
+.steps .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--drive)}
+.steps .dot.walk{background:transparent;border:2px dotted var(--walk)}
+.steps .sub{display:block;font-size:13px;color:var(--mut)}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.acts button,.acts a{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:14px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.acts .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.also{font-size:13px;color:var(--mut);margin-top:6px;padding-left:82px}
+.ref{font-size:14px;color:var(--mut);padding:12px 4px;border-top:1px solid var(--line);margin-top:4px}
+.ref b{color:var(--ink)}
+.foot{font-size:12px;color:var(--mut);margin-top:16px;line-height:1.5}
+.skel{height:180px;border-radius:18px;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sh 1.2s infinite linear;margin:12px 0}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{padding:28px 8px;text-align:center;color:var(--mut)}
+</style>
+<div class="status" id="status" aria-live="polite"></div>
+<div id="alerts"></div>
+<div id="results"></div>
+<div class="foot" id="foot"></div>
+
+</div>
+
+<style>
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,100vw - 16px);max-height:90vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+.dlg{padding:18px 18px 22px}
+.dlg h2{font-size:22px;margin:0 0 4px}
+.dlg h3{font-size:15px;margin:20px 0 8px}
+.dlg p{font-size:13px;color:var(--mut);margin:4px 0 8px}
+.fav{border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0;display:grid;gap:8px}
+.fav .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dlg input[type=text],.dlg input[type=number],.dlg input[type=password]{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px;width:100%}
+.fav .row input[type=text]{flex:1}
+.dlg label.ck{display:flex;gap:8px;align-items:center;font-size:14px;min-height:36px}
+.dlg .btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.dlg .btn.pri{background:var(--acc);color:var(--accInk);border:0}
+.geo{font-size:12px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid2 label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.stns{display:flex;flex-wrap:wrap;gap:6px}
+.stns label{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;display:flex;gap:6px;align-items:center}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+<dialog id="settings">
+  <div class="dlg">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Settings</h2><button class="btn" id="closeSettings">Done</button></div>
+
+    <h3>Favorite places</h3>
+    <p>"Car here" marks places where your car starts or ends the day (home). Trips from a car place to a non-car place use drive + BART + walk.</p>
+    <div id="favList"></div>
+    <button class="btn" id="addFav">Add a place</button>
+
+    <h3>Timing</h3>
+    <div class="grid2">
+      <label>Park + walk to platform (min)<input type="number" id="sPark" min="0" max="30"></label>
+      <label>Parking at destination when driving all the way (min)<input type="number" id="sParkDest" min="0" max="40"></label>
+      <label>Walking speed (km/h)<input type="number" id="sWalk" min="3" max="7" step="0.1"></label>
+      <label>Traffic pessimism (1.0 = typical)<input type="number" id="sTraffic" min="0.6" max="2" step="0.05"></label>
+    </div>
+
+    <h3>Park-and-ride stations to consider</h3>
+    <p>Unchecked stations are never suggested. Leave all checked to let the planner decide.</p>
+    <div class="stns" id="stnList"></div>
+
+    <h3>Live traffic (optional)</h3>
+    <p>Without a key, drive times are typical estimates from road distance plus a time-of-day traffic curve. With a Google Maps JavaScript API key, drives use live traffic. The key stays on this phone.</p>
+    <input type="password" id="sKey" placeholder="Google Maps API key" autocomplete="off">
+
+    <h3>Move to another device</h3>
+    <div class="acts"><button class="btn" id="copyLink">Copy setup link</button></div>
+    <p id="copyOut"></p>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const BART_KEY='MW9S-E7SL-26DU-VV8V';
+const STATIONS=`12TH|12th St Oakland|37.80377|-122.27145
+16TH|16th St Mission|37.76506|-122.41969
+19TH|19th St Oakland|37.80835|-122.26860
+24TH|24th St Mission|37.75247|-122.41814
+ANTC|Antioch|37.99539|-121.78042
+ASHB|Ashby|37.85280|-122.27006
+BALB|Balboa Park|37.72158|-122.44751
+BAYF|Bay Fair|37.69692|-122.12651
+BERY|Berryessa|37.36847|-121.87468
+CAST|Castro Valley|37.69075|-122.07560
+CIVC|Civic Center|37.77973|-122.41412
+COLS|Coliseum|37.75366|-122.19687
+COLM|Colma|37.68464|-122.46623
+CONC|Concord|37.97374|-122.02909
+DALY|Daly City|37.70612|-122.46908
+DBRK|Downtown Berkeley|37.87010|-122.26813
+DUBL|Dublin/Pleasanton|37.70169|-121.89918
+DELN|El Cerrito del Norte|37.92509|-122.31679
+PLZA|El Cerrito Plaza|37.90263|-122.29890
+EMBR|Embarcadero|37.79287|-122.39702
+FRMT|Fremont|37.55747|-121.97661
+FTVL|Fruitvale|37.77484|-122.22418
+GLEN|Glen Park|37.73306|-122.43382
+HAYW|Hayward|37.66972|-122.08702
+LAFY|Lafayette|37.89318|-122.12463
+LAKE|Lake Merritt|37.79703|-122.26518
+MCAR|MacArthur|37.82906|-122.26704
+MLBR|Millbrae|37.60027|-122.38670
+MLPT|Milpitas|37.41028|-121.89108
+MONT|Montgomery St|37.78941|-122.40107
+NBRK|North Berkeley|37.87397|-122.28344
+NCON|North Concord|38.00319|-122.02465
+OAKL|Oakland Airport|37.71324|-122.21219
+ORIN|Orinda|37.87836|-122.18379
+PCTR|Pittsburg Center|38.01694|-121.88946
+PITT|Pittsburg/Bay Point|38.01891|-121.94515
+PHIL|Pleasant Hill|37.92847|-122.05601
+POWL|Powell St|37.78447|-122.40797
+RICH|Richmond|37.93685|-122.35310
+ROCK|Rockridge|37.84470|-122.25137
+SBRN|San Bruno|37.63776|-122.41629
+SFIA|SFO Airport|37.61597|-122.39241
+SANL|San Leandro|37.72195|-122.16084
+SHAY|South Hayward|37.63437|-122.05719
+SSAN|South San Francisco|37.66425|-122.44396
+UCTY|Union City|37.59063|-122.01739
+WCRK|Walnut Creek|37.90552|-122.06753
+WARM|Warm Springs|37.50217|-121.93931
+WDUB|West Dublin|37.69976|-121.92824
+WOAK|West Oakland|37.80487|-122.29514`.split('\n').map(l=>{const[a,n,la,lo]=l.split('|');return{abbr:a,name:n,lat:+la,lon:+lo}});
+const NEVER_PNR=['OAKL','SFIA','MLBR','EMBR','MONT','POWL','CIVC'];
+const ST=Object.fromEntries(STATIONS.map(s=>[s.abbr,s]));
+// BART route number -> line color
+const ROUTE_COLOR={1:'#e8b800',2:'#e8b800',3:'#f7941d',4:'#f7941d',5:'#4db848',6:'#4db848',7:'#ed1c24',8:'#ed1c24',11:'#00aeef',12:'#00aeef',19:'#a8a9a8',20:'#a8a9a8'};
+const ROUTE_NAME={1:'Yellow',2:'Yellow',3:'Orange',4:'Orange',5:'Green',6:'Green',7:'Red',8:'Red',11:'Blue',12:'Blue',19:'OAK shuttle',20:'OAK shuttle'};
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MIN=60000;
+const addMin=(d,m)=>new Date(d.getTime()+m*MIN);
+const fmt=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s?(AM|PM)/i,(m,p)=>p.toLowerCase()==='am'?'a':'p');
+const mins=(a,b)=>Math.round((b-a)/MIN);
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r;const x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const pad=n=>String(n).padStart(2,'0');
+const localDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+// ---------- state ----------
+const DEF={favs:[],park:5,parkDest:10,walk:4.8,traffic:1,key:'',off:[],carAt:null,to:null,from:null};
+let S;
+function load(){try{S={...DEF,...JSON.parse(localStorage.getItem('commute.v1')||'{}')}}catch{S={...DEF}}}
+function save(){try{localStorage.setItem('commute.v1',JSON.stringify(S))}catch{}}
+load();
+// one-time import from #import=<base64 json>
+try{const m=location.hash.match(/import=([^&]+)/);if(m){const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(Array.isArray(j.favs)){S.favs=j.favs;Object.assign(S,j.opts||{});save();setTimeout(()=>toast('Favorites imported'),300)}history.replaceState(null,'',location.pathname)}}catch(e){console.warn('import failed',e)}
+if(!S.favs.length){S.favs=[{id:'home',label:'Home',address:'',lat:null,lon:null,car:true},{id:'work',label:'Work',address:'',lat:null,lon:null,car:false}];save()}
+
+let mode='now';
+const fav=id=>S.favs.find(f=>f.id===id);
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)}
+
+// ---------- UI: pickers ----------
+function renderPickers(){
+  const ready=S.favs.filter(f=>f.lat!=null);
+  if(!fav(S.to))S.to=(ready.find(f=>!f.car)||ready[0]||{}).id||null;
+  $('#toChips').innerHTML=S.favs.map(f=>`<button type="button" class="chip" data-id="${esc(f.id)}" aria-pressed="${f.id===S.to}">${esc(f.label)}</button>`).join('');
+  defaultFrom();
+  $('#fromSel').innerHTML=S.favs.filter(f=>f.id!==S.to).map(f=>`<option value="${esc(f.id)}" ${f.id===S.from?'selected':''}>${esc(f.label)}</option>`).join('');
+  renderCarAt();
+}
+function defaultFrom(){
+  const to=fav(S.to);if(!to)return;
+  if(S.from&&S.from!==S.to&&fav(S.from))return;
+  const others=S.favs.filter(f=>f.id!==S.to);
+  S.from=(others.find(f=>f.car!==to.car)||others[0]||{}).id||null;
+}
+function renderCarAt(){
+  const el=$('#carAt');const from=fav(S.from),to=fav(S.to);
+  if(S.carAt&&ST[S.carAt]&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>Your car is at <b>${esc(ST[S.carAt].name)}</b> BART</span><button type="button" id="clearCar">Not there</button>`}
+  else if(S.carAt==='drove'&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>You drove in today</span><button type="button" id="clearCar">Clear</button>`}
+  else el.hidden=true;
+}
+$('#toChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.to=b.dataset.id;if(S.from===S.to)S.from=null;S.from=null;save();renderPickers();plan()});
+$('#fromSel').addEventListener('change',e=>{S.from=e.target.value;save();renderCarAt()});
+$('#carAt').addEventListener('click',e=>{if(e.target.id==='clearCar'){S.carAt=null;save();renderCarAt();plan()}});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+function setMode(m,time){
+  mode=m;document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('#whenRow').hidden=m==='now';
+  if(m!=='now'){
+    const d=time||(()=>{const t=new Date();if(m==='arrive'){t.setMinutes(0);t.setHours(t.getHours()+(t.getHours()<7?0:1));if(t.getHours()<7)t.setHours(8)}else{t.setMinutes(Math.ceil(t.getMinutes()/5)*5)}return t})();
+    $('#whenTime').value=`${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#whenDate').value=localDate(d);
+  }
+}
+$('#planBtn').addEventListener('click',()=>plan(true));
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#ask').value.trim();if(!q)return;if(parseAsk(q)){$('#ask').blur();plan(true)}});
+
+// "work by 8", "home now", "work at 7:15", "to apartment by 6pm tomorrow"
+function parseAsk(q){
+  const s=q.toLowerCase();
+  const f=[...S.favs].sort((a,b)=>b.label.length-a.label.length).find(x=>s.includes(x.label.toLowerCase()));
+  if(!f){toast('Say one of: '+S.favs.map(x=>x.label).join(', '));return false}
+  S.to=f.id;S.from=null;
+  const m=s.match(/\b(by|before|at|leaving at|leave at|arrive by|reach by)\s*(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a\b|p\b)?/);
+  if(m){
+    let h=+m[2],mi=+(m[3]||0);const ap=m[4];
+    if(h>12&&!m[3]&&m[2].length>=3){mi=h%100;h=Math.floor(h/100)}
+    if(ap&&ap[0]==='p'&&h<12)h+=12;else if(ap&&ap[0]==='a'&&h===12)h=0;else if(!ap&&h>=1&&h<=4)h+=12;
+    const d=new Date();d.setHours(h,mi,0,0);
+    if(/tomorrow/.test(s)||d<addMin(new Date(),-5))d.setDate(d.getDate()+1);
+    setMode(/by|before/.test(m[1])?'arrive':'leave',d);
+  }else setMode('now');
+  save();renderPickers();return true;
+}
+
+// ---------- data: drive times ----------
+const memo=new Map();
+function trafficFactor(d,km,north){
+  const day=d.getDay(),h=d.getHours()+d.getMinutes()/60;
+  const trap=(x,a,b,c,e)=>x<=a||x>=e?0:x<b?(x-a)/(b-a):x<=c?1:(e-x)/(e-c);
+  let f;
+  if(day>0&&day<6){const am=trap(h,5.75,7.25,9,10),pm=trap(h,14.75,16.25,18.5,19.75);f=1.12+0.8*(north?am:pm)+0.22*(north?pm:am)}
+  else f=1.14+0.1*trap(h,11,13,17,19);
+  const scale=Math.min(1,km/30);
+  return (1+(f-1)*(0.45+0.55*scale))*S.traffic;
+}
+// free-flow drive minutes + km between point lists, via OSRM table (cached)
+async function freeflow(srcs,dsts){
+  const key='ff:'+srcs.concat(dsts).map(p=>p.lat.toFixed(4)+','+p.lon.toFixed(4)).join(';');
+  if(memo.has(key))return memo.get(key);
+  try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c){memo.set(key,c);return c}}catch{}
+  const pts=srcs.concat(dsts).map(p=>`${p.lon},${p.lat}`).join(';');
+  const si=srcs.map((_,i)=>i).join(';'),di=dsts.map((_,i)=>i+srcs.length).join(';');
+  const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${pts}?sources=${si}&destinations=${di}&annotations=duration,distance`).then(r=>{if(!r.ok)throw new Error('OSRM '+r.status);return r.json()});
+  const out={min:r.durations.map(row=>row.map(s=>s/60)),km:r.distances.map(row=>row.map(m=>m/1000))};
+  memo.set(key,out);try{localStorage.setItem(key,JSON.stringify(out))}catch{}
+  return out;
+}
+let gmaps=null;
+function loadGoogle(){
+  if(gmaps)return gmaps;
+  gmaps=new Promise((res,rej)=>{window.__gm=()=>res(window.google.maps);const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(S.key)}&callback=__gm&v=weekly`;s.onerror=()=>{gmaps=null;rej(new Error('Google Maps failed to load'))};document.head.appendChild(s)});
+  return gmaps;
+}
+async function googleMatrix(srcs,dsts,when){
+  const g=await loadGoogle();const svc=new g.DistanceMatrixService();
+  const dep=when<new Date()?new Date():when;
+  const r=await svc.getDistanceMatrix({origins:srcs.map(p=>({lat:p.lat,lng:p.lon})),destinations:dsts.map(p=>({lat:p.lat,lng:p.lon})),travelMode:'DRIVING',drivingOptions:{departureTime:dep,trafficModel:'bestguess'}});
+  return r.rows.map(row=>row.elements.map(e=>e.status==='OK'?(e.duration_in_traffic||e.duration).value/60:null));
+}
+// returns fn(i,j,atTime)->minutes ; i over srcs, j over dsts
+let driveSource='typical';
+async function driveModel(srcs,dsts,approxWhen){
+  const ff=await freeflow(srcs,dsts);
+  let live=null;
+  if(S.key){try{live=await googleMatrix(srcs,dsts,approxWhen);driveSource='live'}catch(e){console.warn(e);driveSource='typical';toast('Live traffic unavailable, using typical times')}}
+  else driveSource='typical';
+  return (i,j,at)=>{
+    if(live&&live[i][j]!=null&&Math.abs(at-approxWhen)<45*MIN)return live[i][j];
+    const north=dsts[j].lat>srcs[i].lat;
+    return ff.min[i][j]*trafficFactor(at,ff.km[i][j],north);
+  };
+}
+
+// ---------- data: BART ----------
+function bartTime(d){let h=d.getHours(),m=d.getMinutes();const ap=h<12?'am':'pm';h=h%12||12;return `${h}:${pad(m)}${ap}`}
+function parseBart(date,time){const[mo,da,yr]=date.split('/').map(Number);const m=time.match(/(\d+):(\d+)\s*(AM|PM)/i);let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;return new Date(yr,mo-1,da,h,+m[2])}
+const arr=x=>x==null?[]:Array.isArray(x)?x:[x];
+async function bartTrips(orig,dest,cmd,when,b,a){
+  const key=[orig,dest,cmd,Math.floor(when/MIN),b,a].join(':');
+  if(memo.has(key))return memo.get(key);
+  const p=(async()=>{
+    const ds=`${when.getMonth()+1}/${when.getDate()}/${when.getFullYear()}`;
+    const u=`https://api.bart.gov/api/sched.aspx?cmd=${cmd}&orig=${orig}&dest=${dest}&date=${encodeURIComponent(ds)}&time=${encodeURIComponent(bartTime(when))}&b=${b}&a=${a}&key=${BART_KEY}&json=y`;
+    const j=await fetch(u).then(r=>r.json());
+    return arr(j?.root?.schedule?.request?.trip).map(t=>({
+      orig,dest,fare:+t['@fare']||null,
+      dep:parseBart(t['@origTimeDate'],t['@origTimeMin']),arr:parseBart(t['@destTimeDate'],t['@destTimeMin']),
+      legs:arr(t.leg).map(l=>{const rn=+String(l['@line']).replace(/\D/g,'');return{o:l['@origin'],d:l['@destination'],dep:parseBart(l['@origTimeDate'],l['@origTimeMin']),arr:parseBart(l['@destTimeDate'],l['@destTimeMin']),route:rn,color:ROUTE_COLOR[rn]||'#888',line:ROUTE_NAME[rn]||'',head:l['@trainHeadStation']||'',plat:(l['@originPlatform']||'').replace('PL ','')}})
+    }));
+  })().catch(e=>{memo.delete(key);console.warn('BART',orig,dest,e);return[]});
+  memo.set(key,p);return p;
+}
+async function bartEtd(orig){
+  const key='etd:'+orig+':'+Math.floor(Date.now()/(45*1000));
+  if(memo.has(key))return memo.get(key);
+  const p=fetch(`https://api.bart.gov/api/etd.aspx?cmd=etd&orig=${orig}&key=${BART_KEY}&json=y`).then(r=>r.json()).then(j=>arr(j?.root?.station?.[0]?.etd).flatMap(e=>arr(e.estimate).map(x=>({dest:e.destination,abbr:e.abbreviation,min:x.minutes==='Leaving'?0:+x.minutes,plat:x.platform,delay:+x.delay||0,color:x.hexcolor})))).catch(()=>[]);
+  memo.set(key,p);return p;
+}
+async function advisories(){
+  try{const j=await fetch(`https://api.bart.gov/api/bsa.aspx?cmd=bsa&key=${BART_KEY}&json=y`).then(r=>r.json());
+    return arr(j?.root?.bsa).map(b=>b?.description?.['#cdata-section']||'').filter(t=>t&&!/no delays reported|no advisories/i.test(t))}catch{return[]}
+}
+
+// ---------- planner ----------
+const walkMin=(a,b)=>Math.max(1,Math.round(hav(a,b)*1.3/S.walk*60))+1;
+function walkStations(p){return STATIONS.map(s=>({s,km:hav(p,s)})).filter(x=>x.km<=1.6).sort((a,b)=>a.km-b.km).slice(0,2).map(x=>x.s)}
+function driveStations(carEnd,other){
+  const base=hav(carEnd,other);
+  return STATIONS.filter(s=>!S.off.includes(s.abbr)&&!NEVER_PNR.includes(s.abbr)).map(s=>({s,d:hav(carEnd,s),o:hav(s,other)}))
+    .filter(x=>x.o>2.5&&(x.d<=9||(x.d<=50&&x.o<base-4&&x.d+x.o<base*1.35)))
+    .sort((a,b)=>a.d-b.d).slice(0,16).map(x=>x.s);
+}
+function trainSegs(trip){
+  const segs=[];let prev=null;
+  for(const l of trip.legs){
+    if(prev&&l.dep>prev)segs.push({k:'wait',a:prev,b:l.dep,at:l.o});
+    segs.push({k:'train',a:l.dep,b:l.arr,leg:l});prev=l.arr;
+  }
+  return segs;
+}
+
+let planSeq=0;
+async function plan(scroll){
+  const my=++planSeq;
+  const from=fav(S.from),to=fav(S.to);
+  const res=$('#results'),st=$('#status');
+  $('#alerts').innerHTML='';
+  if(!from||!to){st.textContent='Pick where you are going.';res.innerHTML='';return}
+  const missing=[from,to].filter(f=>f.lat==null);
+  if(missing.length){st.textContent='';res.innerHTML=`<div class="empty">Add an address for <b>${esc(missing.map(f=>f.label).join(' and '))}</b> in Settings first.<div class="acts" style="justify-content:center"><button class="pri" type="button" onclick="document.getElementById('openSettings').click()">Open settings</button></div></div>`;return}
+  let when=new Date();
+  if(mode!=='now'){const[h,m]=$('#whenTime').value.split(':').map(Number);const[y,mo,d]=$('#whenDate').value.split('-').map(Number);if(isNaN(h)){toast('Pick a time');return}when=new Date(y,mo-1,d,h,m)}
+  const arrive=mode==='arrive';
+  st.textContent=`Checking ${from.label} → ${to.label} ${arrive?'arriving by '+fmt(when):mode==='leave'?'leaving '+fmt(when):'leaving now'}…`;
+  res.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+  advisories().then(a=>{if(a.length&&my===planSeq)$('#alerts').innerHTML=a.map(t=>`<div class="alert"><b>BART advisory:</b> ${esc(t)}</div>`).join('')});
+  let opts=[];
+  try{
+    const kind=from.car&&!to.car?'out':!from.car&&to.car?'back':from.car&&to.car?'drive':'transit';
+    if(kind==='out')opts=await planOut(from,to,when,arrive);
+    else if(kind==='back')opts=await planBack(from,to,when,arrive);
+    else if(kind==='drive')opts=await planDriveOnly(from,to,when,arrive,true);
+    else opts=await planTransit(from,to,when,arrive);
+  }catch(e){if(my!==planSeq)return;console.error(e);st.textContent='';res.innerHTML=`<div class="empty">Couldn't reach the routing services. Check your connection and try again.<br><small>${esc(e.message)}</small></div>`;return}
+  if(my!==planSeq)return;
+  window.__lastPlan={from,to,when,arrive,opts};
+  render(opts,from,to,when,arrive);
+  attachLive(opts);
+  if(scroll)$('#status').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+}
+
+function mkOpt(o){o.leave=o.segs[0].a;o.arrive=o.segs[o.segs.length-1].b;o.total=mins(o.leave,o.arrive);return o}
+
+async function planDriveOnly(from,to,when,arrive,only){
+  const dm=await driveModel([from],[to],when);
+  let leave,d;
+  if(arrive){d=dm(0,0,addMin(when,-60));d=dm(0,0,addMin(when,-d-S.parkDest));leave=addMin(when,-d-S.parkDest)}
+  else{leave=when;d=dm(0,0,when)}
+  const segs=[{k:'drive',a:leave,b:addMin(leave,d),to:to.label,dest:to}];
+  if(!to.car&&S.parkDest)segs.push({k:'park',a:segs[0].b,b:addMin(segs[0].b,S.parkDest),txt:'Park and walk in'});
+  return[mkOpt({id:'drive',kind:'drive',station:null,segs,title:'Drive all the way'})];
+}
+
+async function planOut(from,to,when,arrive){
+  const cands=driveStations(from,to);
+  const egress=walkStations(to).slice(0,1);
+  const [dm,driveAll]=await Promise.all([driveModel([from],cands,when),planDriveOnly(from,to,when,arrive)]);
+  const opts=[...driveAll];
+  await Promise.all(cands.flatMap((s,i)=>egress.map(async e=>{
+    const w=walkMin(e,to);
+    if(!arrive){
+      const d=dm(0,i,when),ready=addMin(when,d+S.park);
+      const trips=(await bartTrips(s.abbr,e.abbr,'depart',ready,0,3)).filter(t=>t.dep>=ready).slice(0,2);
+      for(const t of trips){
+        // leave as late as still makes this train
+        const dd=dm(0,i,addMin(t.dep,-d-S.park));const leave=new Date(Math.max(when,addMin(t.dep,-dd-S.park)));
+        opts.push(outOpt(s,e,t,leave,dd,w,to));
+      }
+    }else{
+      const target=addMin(when,-w);
+      const trips=(await bartTrips(s.abbr,e.abbr,'arrive',target,2,0)).filter(t=>t.arr<=target).sort((a,b)=>b.dep-a.dep).slice(0,2);
+      for(const t of trips){const dd=dm(0,i,addMin(t.dep,-30));opts.push(outOpt(s,e,t,addMin(t.dep,-dd-S.park),dd,w,to))}
+    }
+  })));
+  return rank(opts,arrive);
+}
+function outOpt(s,e,t,leave,d,w,to){
+  const segs=[{k:'drive',a:leave,b:addMin(leave,d),to:s.name+' BART',dest:s},{k:'park',a:addMin(leave,d),b:addMin(leave,d+S.park),txt:'Park, walk to platform'}];
+  if(t.dep>segs[1].b)segs.push({k:'wait',a:segs[1].b,b:t.dep,at:s.abbr});
+  segs.push(...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w),to:to.label,dest:to,fromSt:e});
+  return mkOpt({id:s.abbr+e.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`Drive to ${s.name}`});
+}
+
+async function planBack(from,to,when,arrive){
+  // walk to a nearby station, BART to the car's station, drive home
+  const access=walkStations(from).slice(0,1);
+  let cands=driveStations(to,from);
+  const carSt=S.carAt&&ST[S.carAt]?ST[S.carAt]:null;
+  if(carSt)cands=[carSt];
+  const opts=[];
+  if(!carSt)opts.push(...(await planDriveOnly(from,to,when,arrive)).map(o=>(o.title='Drive (if your car is here)',o)));
+  const dm=await driveModel(cands,[to],addMin(when,arrive?-30:60));
+  await Promise.all(cands.flatMap((s,i)=>access.map(async a=>{
+    const w=walkMin(from,a);
+    if(!arrive){
+      const ready=addMin(when,w);
+      const trips=(await bartTrips(a.abbr,s.abbr,'depart',ready,0,3)).filter(t=>t.dep>=ready).slice(0,cands.length===1?3:2);
+      for(const t of trips){const d=dm(i,0,addMin(t.arr,3));opts.push(backOpt(a,s,t,w,d,from,to))}
+    }else{
+      const d0=dm(i,0,addMin(when,-30));const target=addMin(when,-d0-3);
+      const trips=(await bartTrips(a.abbr,s.abbr,'arrive',target,3,0)).filter(t=>t.arr<=target).sort((x,y)=>y.dep-x.dep).slice(0,cands.length===1?3:2);
+      for(const t of trips)opts.push(backOpt(a,s,t,w,d0,from,to));
+    }
+  })));
+  return rank(opts,arrive);
+}
+function backOpt(a,s,t,w,d,from,to){
+  const leave=addMin(t.dep,-w);
+  const segs=[{k:'walk',a:leave,b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'park',a:t.arr,b:addMin(t.arr,3),txt:'Walk to your car'},{k:'drive',a:addMin(t.arr,3),b:addMin(t.arr,3+d),to:to.label,dest:to}];
+  return mkOpt({id:a.abbr+s.abbr+t.dep.getTime(),kind:'pnr',station:s.abbr,segs,trip:t,fare:t.fare,title:`BART to ${s.name}`});
+}
+
+async function planTransit(from,to,when,arrive){
+  const A=walkStations(from),E=walkStations(to);const opts=[];
+  if(!A.length||!E.length)return planDriveOnly(from,to,when,arrive);
+  await Promise.all(A.flatMap(a=>E.map(async e=>{
+    if(a.abbr===e.abbr)return;
+    const w1=walkMin(from,a),w2=walkMin(e,to);
+    const trips=arrive?(await bartTrips(a.abbr,e.abbr,'arrive',addMin(when,-w2),2,0)).filter(t=>t.arr<=addMin(when,-w2)):(await bartTrips(a.abbr,e.abbr,'depart',addMin(when,w1),0,3)).filter(t=>t.dep>=addMin(when,w1));
+    for(const t of trips.slice(0,2)){const segs=[{k:'walk',a:addMin(t.dep,-w1),b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w2),to:to.label,dest:to,fromSt:e}];opts.push(mkOpt({id:a.abbr+e.abbr+t.dep.getTime(),kind:'transit',station:a.abbr,segs,trip:t,fare:t.fare,title:`BART from ${a.name}`}))}
+  })));
+  return rank(opts,arrive);
+}
+
+// rank: leave-mode by earliest arrival; arrive-mode by latest departure. Keep station variety.
+function rank(opts,arrive){
+  const score=o=>arrive?-o.leave.getTime()+o.total*1000:o.arrive.getTime()+o.total*1000;
+  const all=[...new Map(opts.map(o=>[o.id,o])).values()].sort((a,b)=>score(a)-score(b));
+  // the same physical train boarded at different stations is one choice: keep the best, note the rest
+  const seen=new Map(),uniq=[];
+  for(const o of all){
+    const k=o.kind==='pnr'&&o.trip?o.trip.arr.getTime()+':'+o.trip.legs[o.trip.legs.length-1].route+':'+o.trip.dest:null;
+    if(k&&seen.has(k)){const b=seen.get(k);if(!b.also.some(x=>x.st===o.station))b.also.push({st:o.station,leave:o.leave});continue}
+    if(k){o.also=[];seen.set(k,o)}
+    uniq.push(o);
+  }
+  const best=new Map();for(const o of uniq){const g=o.station||'drive';if(!best.has(g))best.set(g,o)}
+  const firsts=[...best.values()];
+  const top=firsts.slice(0,3);
+  for(const o of uniq){if(top.length>=3)break;if(!top.includes(o))top.push(o)}
+  top.sort((a,b)=>score(a)-score(b));
+  const drive=uniq.find(o=>o.kind==='drive');
+  return{top,drive,all};
+}
+
+// ---------- render ----------
+function stepHtml(s){
+  const t=fmt(s.a);
+  if(s.k==='drive')return`<li><span class="t">${t}</span><span class="dot"></span><span>Drive ${mins(s.a,s.b)} min to ${esc(s.to)}<span class="sub">${driveSource==='live'?'live traffic':'typical traffic'}</span></span></li>`;
+  if(s.k==='park')return`<li><span class="t">${t}</span><span class="dot" style="background:var(--line)"></span><span>${esc(s.txt)} · ${mins(s.a,s.b)} min</span></li>`;
+  if(s.k==='wait')return mins(s.a,s.b)>=1?`<li><span class="t">${t}</span><span class="dot" style="background:var(--line)"></span><span>Wait ${mins(s.a,s.b)} min${s.at&&ST[s.at]?' at '+esc(ST[s.at].name):''}</span></li>`:'';
+  if(s.k==='train'){const l=s.leg;return`<li><span class="t">${t}</span><span class="dot" style="background:${l.color}"></span><span><b>${esc(ST[l.o]?.name||l.o)}</b> → ${esc(ST[l.d]?.name||l.d)}<span class="sub">${esc(l.line)} line toward ${esc(l.head)}${l.plat?' · platform '+esc(l.plat):''} · arrive ${fmt(l.arr)}</span></span></li>`}
+  if(s.k==='walk')return`<li><span class="t">${t}</span><span class="dot walk"></span><span>Walk ${mins(s.a,s.b)} min to ${esc(s.to)}</span></li>`;
+  return'';
+}
+function strip(o){
+  const tot=Math.max(1,o.arrive-o.leave);
+  return`<div class="strip" aria-hidden="true">${o.segs.map(s=>{const w=Math.max(1.5,(s.b-s.a)/tot*100);const bg=s.k==='train'?`style="flex:${w};background:${s.leg.color}"`:`style="flex:${w}"`;return`<i class="${s.k}" ${bg}></i>`}).join('')}</div>`;
+}
+function countdown(o){
+  const now=new Date(),m=mins(now,o.leave);
+  if(m>90){const t=new Date();t.setHours(0,0,0,0);const days=Math.round((new Date(o.leave).setHours(0,0,0,0)-t)/864e5);return days===0?'':days===1?'Tomorrow':o.leave.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'})}
+  if(m>1)return`Leave in ${m} min`;
+  if(m>=-1)return'Leave now';
+  return`You'd need to have left ${-m} min ago`;
+}
+function directionsLink(o){
+  const d=o.segs.find(s=>s.k==='drive');if(!d)return'';
+  const p=d.dest;return`<a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=driving" target="_blank" rel="noopener">Directions</a>`;
+}
+function render(r,from,to,when,arrive){
+  const{top,drive}=r;const st=$('#status'),res=$('#results');
+  if(!top.length){st.textContent='';res.innerHTML=`<div class="empty">No BART trips found for that time. BART may not be running then — try another time.</div>`;return}
+  st.textContent=`${from.label} → ${to.label} · ${arrive?'arrive by '+fmt(when):mode==='leave'?'leave '+fmt(when):'leaving now'}`;
+  const labels=top.map((o,i)=>i===0?(arrive?'Latest departure':'Fastest'):'');
+  res.innerHTML=top.map((o,i)=>{
+    const tags=[labels[i]&&`<span class="badge">${labels[i]}</span>`,o.total<top[0].total&&i!==0&&'<span class="badge soft">Shorter trip</span>',o.kind==='drive'&&'<span class="badge soft">No train</span>'].filter(Boolean).join('');
+    return`<article class="opt" data-id="${esc(o.id)}">
+      <div class="rank">Option ${i+1} · ${esc(o.title)} ${tags}</div>
+      <div class="head"><div class="big"><small>Leave</small>${fmt(o.leave)}</div><div class="arr">arrive <b>${fmt(o.arrive)}</b><br>${o.total} min door to door</div></div>
+      <div class="cd" data-cd="${esc(o.id)}">${countdown(o)}</div>
+      ${strip(o)}
+      <ol class="steps">${o.segs.map(stepHtml).join('')}</ol>
+      ${o.also&&o.also.length?`<div class="also">Same train also boards at ${o.also.slice(0,3).map(x=>`${esc(ST[x.st].name)} (leave ${fmt(x.leave)})`).join(', ')}</div>`:''}
+      <div class="live" data-live="${esc(o.id)}"></div>
+      <div class="acts">${o.kind==='pnr'||o.kind==='drive'?`<button type="button" class="pri" data-take="${esc(o.id)}">Taking this</button>`:''}${directionsLink(o)}${o.fare?`<span style="align-self:center;font-size:13px;color:var(--mut)">BART fare $${o.fare.toFixed(2)}</span>`:''}</div>
+    </article>`}).join('')+
+    (drive&&!top.includes(drive)?`<div class="ref">For comparison, driving all the way: leave <b>${fmt(drive.leave)}</b>, arrive <b>${fmt(drive.arrive)}</b> (${drive.total} min, plus parking).</div>`:'');
+  $('#foot').textContent=`Drive times: ${driveSource==='live'?'live Google traffic':'typical estimates for this day and hour (add a Google key in Settings for live traffic)'}. Trains: BART schedule with live departure checks. Updated ${fmt(new Date())}.`;
+}
+$('#results').addEventListener('click',e=>{
+  const b=e.target.closest('[data-take]');if(!b)return;
+  const o=window.__lastPlan?.opts.all.find(x=>x.id===b.dataset.take);if(!o)return;
+  const from=window.__lastPlan.from,to=window.__lastPlan.to;
+  if(from.car&&!to.car){S.carAt=o.kind==='drive'?'drove':o.station;save();toast(o.kind==='drive'?'Got it — driving in today':`Got it — car at ${ST[o.station].name} for the trip home`)}
+  else if(!from.car&&to.car){S.carAt=null;save();toast('Have a good trip home')}
+  renderCarAt();
+});
+
+// live departure check for the first train of each option leaving within 90 min
+async function attachLive(r){
+  const now=new Date();
+  for(const o of r.top){
+    const first=o.segs.find(s=>s.k==='train');if(!first)continue;
+    const schedMin=mins(now,first.a);if(schedMin<-2||schedMin>90)continue;
+    bartEtd(first.leg.o).then(list=>{
+      const head=first.leg.head.toLowerCase();
+      const m=list.filter(x=>head.includes(x.dest.toLowerCase())||x.dest.toLowerCase().includes(head.split('/').pop().trim())).filter(x=>!first.leg.plat||x.plat===first.leg.plat);
+      const el=document.querySelector(`[data-live="${CSS.escape(o.id)}"]`);if(!el||!m.length)return;
+      const best=m.reduce((a,b)=>Math.abs(b.min-schedMin)<Math.abs(a.min-schedMin)?b:a);
+      if(Math.abs(best.min-schedMin)>12)return;
+      const late=best.min-schedMin;
+      el.innerHTML=`<div class="cd ${late>=2?'late':'ok'}">Live: ${esc(ST[first.leg.o]?.name)} train toward ${esc(best.dest)} ${best.min===0?'is leaving now':'leaves in '+best.min+' min'}${late>=2?` · running ${late} min late`:' · on time'}</div>`;
+    });
+  }
+}
+setInterval(()=>{const r=window.__lastPlan;if(!r)return;for(const o of r.opts.top){const el=document.querySelector(`[data-cd="${CSS.escape(o.id)}"]`);if(el)el.textContent=countdown(o)}},30000);
+setInterval(()=>{if(mode==='now'&&window.__lastPlan&&document.visibilityState==='visible')plan()},180000);
+
+// ---------- settings ----------
+function renderSettings(){
+  $('#favList').innerHTML=S.favs.map((f,i)=>`<div class="fav" data-i="${i}">
+    <div class="row"><input type="text" data-f="label" value="${esc(f.label)}" aria-label="Name" style="max-width:140px"><label class="ck"><input type="checkbox" data-f="car" ${f.car?'checked':''}> Car here</label><button class="btn" data-del="${i}" aria-label="Remove ${esc(f.label)}">Remove</button></div>
+    <div class="row"><input type="text" data-f="address" value="${esc(f.address)}" placeholder="Street address" aria-label="Address"><button class="btn" data-geo="${i}">Find</button></div>
+    <div class="geo">${f.lat!=null?`Located at ${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`:'Not located yet — enter an address and tap Find'}</div></div>`).join('');
+  $('#sPark').value=S.park;$('#sParkDest').value=S.parkDest;$('#sWalk').value=S.walk;$('#sTraffic').value=S.traffic;$('#sKey').value=S.key;
+  $('#stnList').innerHTML=STATIONS.filter(s=>!['SFIA','MLBR','SBRN','SSAN','COLM','DALY','BALB','GLEN','24TH','16TH','CIVC','POWL','MONT','EMBR'].includes(s.abbr)).map(s=>`<label><input type="checkbox" data-stn="${s.abbr}" ${S.off.includes(s.abbr)?'':'checked'}>${esc(s.name)}</label>`).join('');
+}
+$('#openSettings').addEventListener('click',()=>{renderSettings();$('#settings').showModal()});
+$('#closeSettings').addEventListener('click',()=>{$('#settings').close()});
+$('#settings').addEventListener('close',()=>{save();renderPickers()});
+$('#settings').addEventListener('input',e=>{
+  const t=e.target,box=t.closest('.fav');
+  if(box&&t.dataset.f){const f=S.favs[+box.dataset.i];if(t.dataset.f==='car')f.car=t.checked;else{f[t.dataset.f]=t.value;if(t.dataset.f==='address'){f.lat=null;f.lon=null}}}
+  if(t.dataset.stn){S.off=t.checked?S.off.filter(x=>x!==t.dataset.stn):[...S.off,t.dataset.stn]}
+  if(t.id==='sPark')S.park=+t.value||0;if(t.id==='sParkDest')S.parkDest=+t.value||0;if(t.id==='sWalk')S.walk=+t.value||4.8;if(t.id==='sTraffic')S.traffic=+t.value||1;
+  if(t.id==='sKey'){S.key=t.value.trim();gmaps=null}
+  save();
+});
+$('#settings').addEventListener('click',async e=>{
+  const g=e.target.closest('[data-geo]'),d=e.target.closest('[data-del]');
+  if(d){S.favs.splice(+d.dataset.del,1);save();renderSettings();return}
+  if(g){const f=S.favs[+g.dataset.geo];if(!f.address)return toast('Enter an address first');g.textContent='…';
+    try{const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(f.address)}&format=json&limit=1&countrycodes=us`).then(r=>r.json());
+      if(!r[0])toast('Address not found — try adding city and state');else{f.lat=+r[0].lat;f.lon=+r[0].lon;save();toast('Found it')}}catch{toast('Lookup failed — check connection')}
+    renderSettings()}
+});
+$('#addFav').addEventListener('click',()=>{S.favs.push({id:'p'+Date.now().toString(36),label:'New place',address:'',lat:null,lon:null,car:false});save();renderSettings()});
+$('#copyLink').addEventListener('click',async()=>{
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off}})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const link=location.origin+location.pathname+'#import='+data;
+  try{await navigator.clipboard.writeText(link);toast('Setup link copied')}catch{$('#copyOut').textContent=link}
+});
+
+// ---------- boot ----------
+setMode('now');renderPickers();
+if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>

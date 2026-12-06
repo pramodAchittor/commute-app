@@ -1,0 +1,50 @@
+# Commute
+
+A phone web app that answers "how do I get to work right now?" or "how do I get there by 8?" with your top 3 options, combining drive, BART and walk.
+
+## What it does
+
+- **Where to**: tap a favorite (Work, Home, Apartment), or type `work by 8`, `home now`, `work at 7:15 tomorrow`.
+- **When**: Leave now, Leave at a time, or Arrive by a time.
+- **Options considered** for Home → Work:
+  - Drive to any BART station along the corridor (Warm Springs, Fremont, Union City, South Hayward, Hayward, Bay Fair, San Leandro, Coliseum, Fruitvale, Lake Merritt, West Oakland, downtown Oakland…), park, take BART, walk to the office.
+  - Drive all the way, always computed and ranked against the BART options. Shown as a comparison line when it doesn't make the top 3.
+- **Ranking**: Leave now / Leave at → earliest arrival. Arrive by → latest you can leave. The same train boarded at different stations counts as one option ("Same train also boards at Fremont, leave 7:37"), so the top 3 are three real choices.
+- **Trip home**: tap **Taking this** in the morning and the app remembers which station your car is at, then plans the evening around that station: walk to BART, train, 3 min to the car, drive home.
+- **Live data**: BART schedules and real-time departures (shows "leaves in 4 min · running 3 min late") and BART service advisories.
+
+## Drive times
+
+- **Default, no setup**: road time from OpenStreetMap routing (OSRM), times a weekday traffic curve (heavier northbound in the morning and southbound in the evening). These are estimates; Settings has a "traffic pessimism" knob to tune them.
+- **Live traffic (recommended)**: paste a Google Maps JavaScript API key into Settings. Drive legs then use Google's live traffic. Setup:
+  1. Go to console.cloud.google.com, create a project, enable **Maps JavaScript API**.
+  2. Create an API key and restrict it to **HTTP referrers** = your app's URL.
+  3. Paste it in Settings → Live traffic. It's stored only on your phone.
+
+## Files
+
+| File | What |
+|---|---|
+| `index.html` | The whole app (HTML, CSS, JS) |
+| `manifest.webmanifest`, `icon-*.png` | Home-screen install |
+| `sw.js` | Offline app shell (live data always comes from the network) |
+| `SETUP-LINK.txt` | Your personal link to load your addresses (git-ignored, don't publish) |
+
+No addresses are in the code. Favorites live in the phone's browser storage.
+
+## Hosting
+
+Any static HTTPS host works, because the app calls BART, OSRM and OpenStreetMap directly from the phone (all three allow it). Options:
+
+- **GitHub Pages**: push this folder to a repo on your personal account, then Settings → Pages → deploy from `main`.
+- **Netlify Drop**: drag this folder onto app.netlify.com/drop.
+
+Then on your iPhone: open the URL in Safari → Share → **Add to Home Screen**. Open the link in `SETUP-LINK.txt` once to load your places.
+
+## Settings worth knowing
+
+- Park + walk to platform (default 5 min)
+- Parking at destination when driving all the way (default 10 min)
+- Walking speed
+- Stations to exclude (for example, if a lot is usually full by the time you'd get there)
+- Copy setup link: moves your favorites to another device
