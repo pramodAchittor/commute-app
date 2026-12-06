@@ -48,3 +48,7 @@ Then on your iPhone: open the URL in Safari → Share → **Add to Home Screen**
 - Walking speed
 - Stations to exclude (for example, if a lot is usually full by the time you'd get there)
 - Copy setup link: moves your favorites to another device
+
+## Eval
+
+`node eval/run.mjs` runs every question in `eval/cases.json` through the real app code with live BART and drive-time data, and checks each plan: the question is read as the right mode, day and time; there are enough options; nothing leaves before a leave-at time or arrives after an arrive-by time; steps are in order; nobody is sent on a long extra drive to save a few minutes. It reads your places from `SETUP-LINK.txt` (or a setup link in `COMMUTE_SETUP`). Add a line to `cases.json` for any bug you hit, then run `node eval/run.mjs "part of the question"` to try just that case. Exit code 1 means a failure.

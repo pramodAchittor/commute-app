@@ -428,6 +428,16 @@ async function bartTrips(orig,dest,cmd,when,b,a){
   })().catch(e=>{memo.delete(key);console.warn('BART',orig,dest,e);return[]});
   memo.set(key,p);return p;
 }
+// Latest n trips arriving by `target`, newest first. BART's cmd=arrive ignores b= (it only returns the
+// last train by the deadline plus later ones), so take that train and ask cmd=depart for the ones before it.
+async function bartArriveBy(orig,dest,target,n){
+  const last=(await bartTrips(orig,dest,'arrive',target,0,0)).filter(t=>t.arr<=target).sort((a,b)=>b.dep-a.dep)[0];
+  if(!last)return[];
+  const before=await bartTrips(orig,dest,'depart',last.dep,Math.min(4,n),0);
+  const seen=new Set(),out=[];
+  for(const t of [last,...before].filter(t=>t.arr<=target).sort((a,b)=>b.dep-a.dep)){const k=+t.dep+':'+(+t.arr);if(!seen.has(k)){seen.add(k);out.push(t)}}
+  return out.slice(0,n);
+}
 async function bartEtd(orig){
   const key='etd:'+orig+':'+Math.floor(Date.now()/(45*1000));
   if(memo.has(key))return memo.get(key);
@@ -516,7 +526,7 @@ async function planOut(from,to,when,arrive){
       }
     }else{
       const target=addMin(when,-w);
-      const trips=(await bartTrips(s.abbr,e.abbr,'arrive',target,2,0)).filter(t=>t.arr<=target).sort((a,b)=>b.dep-a.dep).slice(0,2);
+      const trips=await bartArriveBy(s.abbr,e.abbr,target,3);
       for(const t of trips){const dd=dm(0,i,addMin(t.dep,-30));opts.push(outOpt(s,e,t,addMin(t.dep,-dd-S.park),dd,w,to))}
     }
   })));
@@ -546,7 +556,7 @@ async function planBack(from,to,when,arrive){
       for(const t of trips){const d=dm(i,0,addMin(t.arr,3));opts.push(backOpt(a,s,t,w,d,from,to))}
     }else{
       const d0=dm(i,0,addMin(when,-30));const target=addMin(when,-d0-3);
-      const trips=(await bartTrips(a.abbr,s.abbr,'arrive',target,3,0)).filter(t=>t.arr<=target).sort((x,y)=>y.dep-x.dep).slice(0,cands.length===1?3:2);
+      const trips=await bartArriveBy(a.abbr,s.abbr,target,3);
       for(const t of trips)opts.push(backOpt(a,s,t,w,d0,from,to));
     }
   })));
@@ -564,15 +574,21 @@ async function planTransit(from,to,when,arrive){
   await Promise.all(A.flatMap(a=>E.map(async e=>{
     if(a.abbr===e.abbr)return;
     const w1=walkMin(from,a),w2=walkMin(e,to);
-    const trips=arrive?(await bartTrips(a.abbr,e.abbr,'arrive',addMin(when,-w2),2,0)).filter(t=>t.arr<=addMin(when,-w2)):(await bartTrips(a.abbr,e.abbr,'depart',addMin(when,w1),0,3)).filter(t=>t.dep>=addMin(when,w1));
+    const trips=arrive?await bartArriveBy(a.abbr,e.abbr,addMin(when,-w2),3):(await bartTrips(a.abbr,e.abbr,'depart',addMin(when,w1),0,3)).filter(t=>t.dep>=addMin(when,w1));
     for(const t of trips.slice(0,2)){const segs=[{k:'walk',a:addMin(t.dep,-w1),b:t.dep,to:a.name+' BART',dest:a},...trainSegs(t),{k:'walk',a:t.arr,b:addMin(t.arr,w2),to:to.label,dest:to,fromSt:e}];opts.push(mkOpt({id:a.abbr+e.abbr+t.dep.getTime(),kind:'transit',station:a.abbr,segs,trip:t,fare:t.fare,title:`BART from ${a.name}`}))}
   })));
   return rank(opts,arrive);
 }
 
-// rank: leave-mode by earliest arrival; arrive-mode by latest departure. Keep station variety.
+// rank: leave-mode by earliest arrival; arrive-mode by latest departure.
+// Extra driving costs ~45 s per minute beyond the closest station's drive: the same train boarded near
+// home beats chasing it 45 min up the freeway, and a far station has to save real time to be shown.
+const DRIVE_PENALTY=0.75;
+const driveMins=o=>o.segs.filter(s=>s.k==='drive').reduce((t,s)=>t+mins(s.a,s.b),0);
 function rank(opts,arrive){
-  const score=o=>arrive?-o.leave.getTime()+o.total*1000:o.arrive.getTime()+o.total*1000;
+  const pnr=opts.filter(o=>o.kind==='pnr');const minDrive=pnr.length?Math.min(...pnr.map(driveMins)):0;
+  const extra=o=>o.kind==='pnr'?Math.max(0,driveMins(o)-minDrive):0;
+  const score=o=>(arrive?-o.leave.getTime():o.arrive.getTime())+extra(o)*DRIVE_PENALTY*MIN+o.total*1000;
   const all=[...new Map(opts.map(o=>[o.id,o])).values()].sort((a,b)=>score(a)-score(b));
   // the same physical train boarded at different stations is one choice: keep the best, note the rest
   const seen=new Map(),uniq=[];
@@ -582,11 +598,8 @@ function rank(opts,arrive){
     if(k){o.also=[];seen.set(k,o)}
     uniq.push(o);
   }
-  const best=new Map();for(const o of uniq){const g=o.station||'drive';if(!best.has(g))best.set(g,o)}
-  const firsts=[...best.values()];
-  const top=firsts.slice(0,3);
-  for(const o of uniq){if(top.length>=3)break;if(!top.includes(o))top.push(o)}
-  top.sort((a,b)=>score(a)-score(b));
+  // three real choices = three different trains (same train at other stations is already folded in)
+  const top=uniq.slice(0,3);
   const drive=uniq.find(o=>o.kind==='drive');
   return{top,drive,all};
 }
