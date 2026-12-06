@@ -179,6 +179,8 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
     <h3>Move to another device</h3>
     <div class="acts"><button class="btn" id="copyLink">Copy setup link</button></div>
     <p id="copyOut"></p>
+    <p>Got a setup link? Tapping it opens Safari, not the Home Screen app. Copy it and paste it here instead.</p>
+    <div class="row"><input type="text" id="pasteLink" placeholder="Paste setup link" autocomplete="off"><button class="btn" id="doImport">Load</button></div>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
@@ -255,11 +257,29 @@ const localDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())
 // ---------- state ----------
 const DEF={favs:[],park:5,parkDest:10,walk:4.8,traffic:1,key:'',off:[],carAt:null,to:null,from:null};
 let S;
+// Settings live in localStorage AND in the page's #s= hash. iPhones give the Home Screen app,
+// Safari, private tabs and in-app browsers (Messages, Gmail) separate storage, and some of
+// those throw it away; the hash travels with whatever URL gets bookmarked, so nothing is lost.
+// The Google key is never put in the URL.
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
+const snap=()=>({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off,carAt:S.carAt}});
+const hasData=o=>o&&Array.isArray(o.favs)&&o.favs.some(f=>f.lat!=null);
+function applySnap(j){S.favs=j.favs;const o=j.opts||{};for(const k of ['park','parkDest','walk','traffic','off','carAt'])if(k in o)S[k]=o[k]}
 function load(){try{S={...DEF,...JSON.parse(localStorage.getItem('commute.v1')||'{}')}}catch{S={...DEF}}}
-function save(){try{localStorage.setItem('commute.v1',JSON.stringify(S))}catch{}}
+let storeOK=true;
+function save(){
+  try{localStorage.setItem('commute.v1',JSON.stringify(S));storeOK=localStorage.getItem('commute.v1')!=null}catch{storeOK=false}
+  try{if(hasData(S))history.replaceState(null,'',location.pathname+'#s='+enc(snap()))}catch{}
+}
 load();
-// one-time import from #import=<base64 json>
-try{const m=location.hash.match(/import=([^&]+)/);if(m){const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(Array.isArray(j.favs)){S.favs=j.favs;Object.assign(S,j.opts||{});save();setTimeout(()=>toast('Favorites imported'),300)}history.replaceState(null,'',location.pathname)}}catch(e){console.warn('import failed',e)}
+// import from #import= (setup link) or #s= (saved URL)
+function importText(t){const m=String(t).match(/(?:import|s)=([A-Za-z0-9_-]+)/);if(!m)return false;const j=dec(m[1]);if(!Array.isArray(j.favs))return false;applySnap(j);save();return true}
+try{const h=location.hash;
+  if(/import=/.test(h)){if(importText(h))setTimeout(()=>toast('Favorites imported'),300)}
+  else if(/[#&]s=/.test(h)&&!hasData(S)){importText(h)}
+}catch(e){console.warn('import failed',e)}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if(!S.favs.length){S.favs=[{id:'home',label:'Home',address:'',lat:null,lon:null,car:true},{id:'work',label:'Work',address:'',lat:null,lon:null,car:false}];save()}
 
 let mode='now';
@@ -655,14 +675,18 @@ $('#settings').addEventListener('click',async e=>{
     renderSettings()}
 });
 $('#addFav').addEventListener('click',()=>{S.favs.push({id:'p'+Date.now().toString(36),label:'New place',address:'',lat:null,lon:null,car:false});save();renderSettings()});
+$('#doImport').addEventListener('click',()=>{try{if(importText($('#pasteLink').value)){$('#pasteLink').value='';renderSettings();toast('Favorites loaded')}else toast('That doesn\'t look like a setup link')}catch{toast('That doesn\'t look like a setup link')}});
 $('#copyLink').addEventListener('click',async()=>{
-  const data=btoa(unescape(encodeURIComponent(JSON.stringify({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off}})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const data=enc(snap());
   const link=location.origin+location.pathname+'#import='+data;
   try{await navigator.clipboard.writeText(link);toast('Setup link copied')}catch{$('#copyOut').textContent=link}
 });
 
 // ---------- boot ----------
 setMode('now');renderPickers();
+save();
+if(!storeOK)setTimeout(()=>toast('This browser isn\'t keeping data (private tab?). Open in Safari and Add to Home Screen.'),800);
+else if(!hasData(S))setTimeout(()=>toast('No places yet: Settings → paste your setup link, or add addresses'),800);
 if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
