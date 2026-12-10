@@ -13,6 +13,18 @@ A phone web app that answers "how do I get to work right now?" or "how do I get 
 - **Trip home**: tap **Taking this** in the morning and the app remembers which station your car is at, then plans the evening around that station: walk to BART, train, 3 min to the car, drive home.
 - **Live data**: BART schedules and real-time departures (shows "leaves in 4 min · running 3 min late") and BART service advisories.
 
+## At a station
+
+Tap **At a station** (or long-press the home-screen icon on Android → Station). Once you've allowed location with **Locate me**, the app opens this view on its own whenever you're within about 350 m of a BART station. You can turn that off in Settings.
+
+- **I'm at**: your station. Locate me finds the nearest one, and the app remembers the last one you used.
+- **Going to**: the default is smart. At a station near Work it assumes Home, otherwise Work.
+- **Get off at**: for Work, your preferred station for that place, else the nearest. For Home, the station your car is at today (from "Taking this" in the morning), then your preferred park-and-ride station, then other corridor stations.
+- **Your trains**: live countdowns for trains that get you there. Each one shows line, platform, number of cars, whether it's running late, direct or "change at Bay Fair to the Orange line", arrival at your stop, and arrival at the door (walk, or 3 min to the car plus the drive). Later trains come from the schedule and are marked "sched".
+- **Not your train**: everything else leaving this station soon, so you know which trains to let go.
+- Refreshes every 30 seconds while open. Plan cards also have a **Live board** button that jumps here for that trip's first train.
+
+
 ## Drive times
 
 - **Default, no setup**: road time from OpenStreetMap routing (OSRM), times a weekday traffic curve (heavier northbound in the morning and southbound in the evening). These are estimates; Settings has a "traffic pessimism" knob to tune them.

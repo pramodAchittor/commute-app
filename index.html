@@ -67,6 +67,12 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
   <button class="icon-btn" id="openSettings" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
+<div class="tabs" role="group" aria-label="View">
+  <button type="button" data-view="plan" aria-pressed="true">Plan a trip</button>
+  <button type="button" data-view="station" aria-pressed="false">At a station</button>
+</div>
+
+<section id="planView">
 <form class="ask" id="askForm" autocomplete="off">
   <span class="askbox"><input id="ask" placeholder="work by 8 · home now · work at 7:15" aria-label="Ask in words" enterkeyhint="go"><button type="button" class="clr" id="askClear" aria-label="Clear" hidden>×</button></span>
   <button type="submit">Go</button>
@@ -129,6 +135,48 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 <div id="alerts"></div>
 <div id="results"></div>
 <div class="foot" id="foot"></div>
+</section>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:6px 0 12px;border-radius:14px;background:var(--card)}
+.tabs button{height:42px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.atrow{display:flex;gap:8px}
+.atrow select{flex:1;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 12px;font:700 18px/1 Archivo,Inter,sans-serif}
+.ghost{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;white-space:nowrap}
+.atrow .ghost{height:52px}
+.here{font-size:13px;color:var(--mut);margin-top:6px;min-height:18px}
+.trains{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.tr{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start;background:var(--card);border-radius:16px;padding:14px 14px 14px 12px;border-left:7px solid var(--lc,#888)}
+.tr .m{font-family:Archivo,sans-serif;font-weight:800;font-size:36px;line-height:1;text-align:center}
+.tr .m small{display:block;font:600 12px/1.3 Inter,sans-serif;color:var(--mut);margin-top:4px}
+.tr.first .m{font-size:46px}
+.tr .h{font-weight:700;font-size:17px;line-height:1.25}
+.tr .d{font-size:14px;color:var(--mut);margin-top:2px}
+.tr .eta{font-size:15px;margin-top:6px}
+.tr .eta b{font-family:Archivo,sans-serif}
+.nw{white-space:nowrap}
+.tr .xfer{font-size:14px;margin-top:4px;padding:6px 8px;border-radius:8px;background:var(--bg)}
+.tr .late{color:var(--warn);font-weight:600}
+.sched{font-size:12px;color:var(--mut);font-weight:600}
+.skiph{font-size:13px;color:var(--mut);margin:20px 0 4px}
+.skip{list-style:none;margin:0;padding:0}
+.skip li{display:flex;gap:10px;align-items:baseline;font-size:14px;color:var(--mut);padding:9px 2px;border-top:1px solid var(--line)}
+.skip li b{min-width:48px;color:var(--ink);font-family:Archivo,sans-serif;white-space:nowrap}
+.sw{width:10px;height:10px;border-radius:50%;background:var(--lc,#888);flex:none;align-self:center}
+</style>
+<section id="stationView" hidden>
+  <label class="lbl" for="atSel" style="display:block">I'm at</label>
+  <div class="atrow"><select id="atSel" aria-label="Station you're at"></select><button type="button" class="ghost" id="locate">Locate me</button></div>
+  <div class="here" id="here"></div>
+  <div class="lbl">Going to</div>
+  <div class="chips" id="stToChips"></div>
+  <div class="from">get off at <select id="offSel" aria-label="Station to get off at"></select></div>
+  <div class="status" id="stStatus" aria-live="polite"></div>
+  <div id="stAlerts"></div>
+  <div id="board"></div>
+  <div class="foot" id="stFoot"></div>
+</section>
 
 </div>
 
@@ -175,6 +223,9 @@ dialog::backdrop{background:rgb(0 0 0/.45)}
     <p>Unchecked stations are never suggested. Leave all checked to let the planner decide.</p>
     <div class="stns" id="stnList"></div>
 
+    <h3>Station view</h3>
+    <label class="ck"><input type="checkbox" id="sAutoSt"> Open the live board automatically when I'm at a BART station</label>
+    <p>Uses your location only on this phone, and only after you've allowed it with "Locate me".</p>
     <h3>Live traffic (optional)</h3>
     <p>Without a key, drive times are typical estimates from road distance plus a time-of-day traffic curve. With a Google Maps JavaScript API key, drives use live traffic. The key stays on this phone.</p>
     <input type="password" id="sKey" placeholder="Google Maps API key" autocomplete="off">
@@ -259,6 +310,7 @@ const pad=n=>String(n).padStart(2,'0');
 const localDate=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
 // ---------- state ----------
+const BOOT_HASH=location.hash; // read before save() rewrites it to #s=
 const DEF={favs:[],park:5,parkDest:10,walk:4.8,traffic:1,key:'',off:[],carAt:null,to:null,from:null};
 let S;
 // Settings live in localStorage AND in the page's #s= hash. iPhones give the Home Screen app,
@@ -267,9 +319,9 @@ let S;
 // The Google key is never put in the URL.
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec=t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))));
-const snap=()=>({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off,carAt:S.carAt,carAtDay:S.carAtDay}});
+const snap=()=>({favs:S.favs,opts:{park:S.park,parkDest:S.parkDest,walk:S.walk,traffic:S.traffic,off:S.off,carAt:S.carAt,carAtDay:S.carAtDay,stAt:S.stAt,autoStation:S.autoStation}});
 const hasData=o=>o&&Array.isArray(o.favs)&&o.favs.some(f=>f.lat!=null);
-function applySnap(j){S.favs=j.favs;const o=j.opts||{};for(const k of ['park','parkDest','walk','traffic','off','carAt','carAtDay'])if(k in o)S[k]=o[k]}
+function applySnap(j){S.favs=j.favs;const o=j.opts||{};for(const k of ['park','parkDest','walk','traffic','off','carAt','carAtDay','stAt','autoStation'])if(k in o)S[k]=o[k]}
 function load(){try{S={...DEF,...JSON.parse(localStorage.getItem('commute.v1')||'{}')}}catch{S={...DEF}}}
 let storeOK=true;
 function save(){
@@ -445,9 +497,9 @@ async function bartArriveBy(orig,dest,target,n){
   return out.slice(0,n);
 }
 async function bartEtd(orig){
-  const key='etd:'+orig+':'+Math.floor(Date.now()/(45*1000));
+  const key='etd:'+orig+':'+Math.floor(Date.now()/(20*1000));
   if(memo.has(key))return memo.get(key);
-  const p=fetch(`https://api.bart.gov/api/etd.aspx?cmd=etd&orig=${orig}&key=${BART_KEY}&json=y`).then(r=>r.json()).then(j=>arr(j?.root?.station?.[0]?.etd).flatMap(e=>arr(e.estimate).map(x=>({dest:e.destination,abbr:e.abbreviation,min:x.minutes==='Leaving'?0:+x.minutes,plat:x.platform,delay:+x.delay||0,color:x.hexcolor})))).catch(()=>[]);
+  const p=fetch(`https://api.bart.gov/api/etd.aspx?cmd=etd&orig=${orig}&key=${BART_KEY}&json=y`).then(r=>r.json()).then(j=>arr(j?.root?.station?.[0]?.etd).flatMap(e=>arr(e.estimate).map(x=>({dest:e.destination,abbr:e.abbreviation,min:x.minutes==='Leaving'?0:+x.minutes,plat:x.platform,delay:+x.delay||0,color:x.hexcolor,colorName:String(x.color||'').toUpperCase(),len:+x.length||null,cancel:x.cancelflag==='1'})))).catch(()=>[]);
   memo.set(key,p);return p;
 }
 async function advisories(){
@@ -656,7 +708,7 @@ function render(r,from,to,when,arrive){
       <ol class="steps">${o.segs.map(stepHtml).join('')}</ol>
       ${o.also&&o.also.length?`<div class="also">Same train also boards at ${o.also.slice(0,3).map(x=>`${esc(ST[x.st].name)} (leave ${fmt(x.leave)})`).join(', ')}</div>`:''}
       <div class="live" data-live="${esc(o.id)}"></div>
-      <div class="acts">${o.kind==='pnr'||o.kind==='drive'?`<button type="button" class="pri" data-take="${esc(o.id)}">Taking this</button>`:''}${directionsLink(o)}${o.fare?`<span style="align-self:center;font-size:13px;color:var(--mut)">BART fare $${o.fare.toFixed(2)}</span>`:''}</div>
+      <div class="acts">${(()=>{const tr=o.segs.filter(s=>s.k==='train');return tr.length?`<button type="button" data-board="${esc(tr[0].leg.o)}|${esc(tr[tr.length-1].leg.d)}">Live board</button>`:''})()}${o.kind==='pnr'||o.kind==='drive'?`<button type="button" class="pri" data-take="${esc(o.id)}">Taking this</button>`:''}${directionsLink(o)}${o.fare?`<span style="align-self:center;font-size:13px;color:var(--mut)">BART fare $${o.fare.toFixed(2)}</span>`:''}</div>
     </article>`}).join('')+
     (drive&&!top.includes(drive)?`<div class="ref">For comparison, driving all the way: leave <b>${fmt(drive.leave)}</b>, arrive <b>${fmt(drive.arrive)}</b> (${drive.total} min, plus parking).</div>`:'');
   $('#foot').textContent=`Drive times: ${driveSource==='live'?'live Google traffic':'typical estimates for this day and hour (add a Google key in Settings for live traffic)'}. Trains: BART schedule with live departure checks. Updated ${fmt(new Date())}.`;
@@ -690,6 +742,170 @@ async function attachLive(r){
 setInterval(()=>{const r=window.__lastPlan;if(!r)return;for(const o of r.opts.top){const el=document.querySelector(`[data-cd="${CSS.escape(o.id)}"]`);if(el)el.textContent=countdown(o)}},30000);
 setInterval(()=>{if(mode==='now'&&window.__lastPlan&&document.visibilityState==='visible')plan()},180000);
 
+// ---------- station view ----------
+// "I'm on the platform": live departures from this station, split into trains that get you to
+// your destination (direct or with a transfer) and trains to skip.
+let view='plan',stAt=null,stTo=null,stOff=null,boardSeq=0,boardAt=0;
+const NC=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
+const nearest=p=>STATIONS.map(s=>({s,km:hav(p,s)})).sort((a,b)=>a.km-b.km)[0];
+function setView(v,opts={}){
+  view=v;
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+  $('#planView').hidden=v!=='plan';$('#stationView').hidden=v!=='station';
+  if(v==='station'){
+    if(opts.at)stAt=opts.at;
+    if(!ST[stAt])stAt=ST[S.stAt]?S.stAt:defaultStation();
+    if(opts.to)stTo=opts.to;else if(!fav(stTo))stTo=defaultStTo(ST[stAt]);
+    stOff=opts.off||null;
+    renderStationPickers();loadBoard(true);
+  }
+}
+function defaultStation(){
+  // last used, else the walk-side station of your first non-car place (e.g. Embarcadero for Work)
+  const w=S.favs.find(f=>!f.car&&f.lat!=null);const s=w&&(prefSt(w)||walkStations(w)[0]);
+  return s?s.abbr:'EMBR';
+}
+function defaultStTo(at){
+  if(!at)return null;
+  const ready=S.favs.filter(f=>f.lat!=null);
+  const nearWalkPlace=ready.some(f=>!f.car&&hav(f,at)<=1.6);
+  const pick=nearWalkPlace?ready.find(f=>f.car):ready.find(f=>!f.car&&hav(f,at)>1.6);
+  return (pick||ready.find(f=>hav(f,at)>1.6)||{}).id||null;
+}
+function offChoices(to,at){
+  if(!to)return[];
+  const pref=prefSt(to);
+  const list=to.car?driveStations(to,at||to).slice(0,10):walkStations(to);
+  const car=to.car&&ST[carFor(localDate(new Date()))];
+  return [...new Set([car,pref,...list].filter(Boolean))];
+}
+function defaultOff(to,at){
+  const c=offChoices(to,at);return c[0]?c[0].abbr:null;
+}
+function stationOptions(){
+  const mine=new Set();
+  S.favs.filter(f=>f.lat!=null).forEach(f=>(f.car?driveStations(f,f).slice(0,4):walkStations(f)).forEach(s=>mine.add(s.abbr)));
+  {const c=carFor(localDate(new Date()));if(ST[c])mine.add(c)}if(ST[S.stAt])mine.add(S.stAt);
+  const o=s=>`<option value="${s.abbr}" ${s.abbr===stAt?'selected':''}>${esc(s.name)}</option>`;
+  const all=[...STATIONS].sort((a,b)=>a.name.localeCompare(b.name));
+  return`<optgroup label="Your stations">${all.filter(s=>mine.has(s.abbr)).map(o).join('')}</optgroup><optgroup label="All stations">${all.filter(s=>!mine.has(s.abbr)).map(o).join('')}</optgroup>`;
+}
+function renderStationPickers(){
+  const at=ST[stAt],to=fav(stTo);
+  $('#atSel').innerHTML=stationOptions();
+  $('#stToChips').innerHTML=S.favs.filter(f=>f.lat!=null).map(f=>`<button type="button" class="chip" data-id="${esc(f.id)}" aria-pressed="${f.id===stTo}">${esc(f.label)}</button>`).join('');
+  if(!ST[stOff])stOff=defaultOff(to,at);
+  const ch=offChoices(to,at);if(ST[stOff]&&!ch.includes(ST[stOff]))ch.unshift(ST[stOff]);
+  $('#offSel').innerHTML=ch.map(s=>`<option value="${s.abbr}" ${s.abbr===stOff?'selected':''}>${esc(s.name)}${s.abbr===carFor(localDate(new Date()))&&to&&to.car?' (your car)':s.abbr===to?.stn?' (preferred)':''}</option>`).join('');
+}
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)});
+$('#atSel').addEventListener('change',e=>{stAt=e.target.value;S.stAt=stAt;save();stTo=defaultStTo(ST[stAt]);stOff=null;$('#here').textContent='';renderStationPickers();loadBoard(true)});
+$('#stToChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;stTo=b.dataset.id;stOff=null;renderStationPickers();loadBoard(true)});
+$('#offSel').addEventListener('change',e=>{stOff=e.target.value;loadBoard(true)});
+$('#locate').addEventListener('click',async()=>{
+  const b=$('#locate');b.textContent='Locating…';
+  const r=await locate(false);b.textContent='Locate me';
+  if(!r)return;
+  stAt=r.s.abbr;S.stAt=stAt;save();stTo=defaultStTo(r.s);stOff=null;
+  $('#here').textContent=r.km<=0.4?`You're at ${r.s.name}`:`Nearest station: ${r.s.name}, ${r.km<10?r.km.toFixed(1):Math.round(r.km)} km away`;
+  renderStationPickers();loadBoard(true);
+});
+function locate(quiet){
+  if(!navigator.geolocation){if(!quiet)toast('Location isn\'t available on this device');return Promise.resolve(null)}
+  return new Promise(res=>navigator.geolocation.getCurrentPosition(
+    p=>res(nearest({lat:p.coords.latitude,lon:p.coords.longitude})),
+    err=>{if(!quiet)toast(err.code===1?'Location is turned off for this app — pick your station instead':'Couldn\'t get your location');res(null)},
+    {enableHighAccuracy:true,timeout:quiet?6000:12000,maximumAge:60000}));
+}
+// does a scheduled first leg and a live departure describe the same line & direction?
+const legKey=l=>`${l.plat}|${(ROUTE_NAME[l.route]||'').toUpperCase()}`;
+const etdKey=e=>`${e.plat}|${e.colorName}`;
+const headEnd=h=>String(h||'').split(' / ').pop().trim();
+function headHas(head,dest){const d=NC(dest);return String(head).split('/').some(p=>{const n=NC(p);return n&&(n.includes(d)||d.includes(n))})}
+async function loadBoard(showLoading){
+  const my=++boardSeq;
+  const at=ST[stAt],to=fav(stTo),off=ST[stOff];
+  const st=$('#stStatus'),bd=$('#board');
+  $('#stAlerts').innerHTML='';
+  if(!at||!to||!off){st.textContent='';bd.innerHTML=`<div class="empty">Pick your station and where you're going.</div>`;return}
+  if(at.abbr===off.abbr){st.textContent='';bd.innerHTML=`<div class="empty">You're already at ${esc(off.name)} — ${to.car?'your car should be here':'walk about '+walkMin(off,to)+' min to '+esc(to.label)}.</div>`;return}
+  st.textContent=`${at.name} → ${off.name} · ${to.label}`;
+  if(showLoading)bd.innerHTML='<div class="skel" style="height:110px"></div><div class="skel" style="height:110px"></div>';
+  const now=new Date();
+  advisories().then(a=>{if(a.length&&my===boardSeq)$('#stAlerts').innerHTML=a.map(t=>`<div class="alert"><b>BART advisory:</b> ${esc(t)}</div>`).join('')});
+  let etd,trips,lastMile=null;
+  try{
+    const lm=to.car
+      ?driveModel([off],[to],addMin(now,60)).then(dm=>t=>3+dm(0,0,t)).catch(()=>null)
+      :Promise.resolve(()=>walkMin(off,to));
+    [etd,trips,lastMile]=await Promise.all([bartEtd(at.abbr),bartTrips(at.abbr,off.abbr,'depart',addMin(now,-1),0,4),lm]);
+  }catch(e){if(my!==boardSeq)return;bd.innerHTML=`<div class="empty">Couldn't reach BART. Pull to refresh or try again in a moment.</div>`;return}
+  if(my!==boardSeq)return;
+  boardAt=Date.now();
+  const keys=new Map();for(const t of trips){const k=legKey(t.legs[0]);if(!keys.has(k))keys.set(k,t)}
+  // headsign fallback when a live color is missing
+  const isMine=e=>keys.has(etdKey(e))||(!e.colorName&&trips.some(t=>t.legs[0].plat===e.plat&&headHas(t.legs[0].head,e.dest)));
+  const live=etd.filter(e=>!e.cancel).sort((a,b)=>a.min-b.min);
+  const used=new Set(),rows=[];
+  for(const e of live.filter(isMine)){
+    const dep=addMin(now,e.min);
+    const cands=trips.filter(t=>!used.has(t)&&(legKey(t.legs[0])===etdKey(e)||headHas(t.legs[0].head,e.dest)));
+    let t=cands.sort((a,b)=>Math.abs(a.dep-dep)-Math.abs(b.dep-dep))[0];
+    if(t&&Math.abs(mins(t.dep,dep))>12)t=null;
+    if(t)used.add(t);
+    const tpl=t||keys.get(etdKey(e))||trips[0];
+    let arr=null,exact=false;
+    if(t){const late=Math.max(0,mins(t.dep,dep));arr=addMin(t.arr,late);exact=true}
+    else if(tpl)arr=new Date(dep.getTime()+(tpl.arr-tpl.dep));
+    rows.push({live:true,min:e.min,dep,dest:e.dest,color:e.color||tpl?.legs[0].color,line:(ROUTE_NAME[tpl?.legs[0].route]||e.colorName||'').replace(/^./,c=>c.toUpperCase()),plat:e.plat,len:e.len,delay:Math.round(e.delay/60),arr,exact,trip:tpl});
+  }
+  // scheduled trains beyond the live board's horizon (or when live data is missing)
+  const lastLive=rows.length?rows[rows.length-1].dep:now;
+  for(const t of trips){
+    if(used.has(t)||rows.length>=5)continue;
+    if(rows.length&&t.dep<=addMin(lastLive,2))continue;
+    rows.push({live:false,min:mins(now,t.dep),dep:t.dep,dest:headEnd(t.legs[0].head),color:t.legs[0].color,line:t.legs[0].line,plat:t.legs[0].plat,arr:t.arr,exact:true,trip:t});
+  }
+  const shown=rows.slice(0,5);
+  const skip=live.filter(e=>!isMine(e)).slice(0,6);
+  if(!shown.length){
+    bd.innerHTML=`<div class="empty">No trains from ${esc(at.name)} to ${esc(off.name)} right now.${live.length?'':' BART may not be running at this hour.'}</div>`+skipHtml(skip,off);
+    $('#stFoot').textContent='';return;
+  }
+  bd.innerHTML=`<ol class="trains">${shown.map((r,i)=>trainRow(r,i,off,to,lastMile)).join('')}</ol>`+skipHtml(skip,off);
+  $('#stFoot').textContent=`Live BART departures, refreshed every 30 seconds while open. Updated ${fmt(new Date())}.`;
+}
+function trainRow(r,i,off,to,lastMile){
+  const t=r.trip,legs=t?t.legs:[];
+  const m=r.min<=0?'Now':r.min;
+  const unit=r.min<=0?(r.live?'leaving':'due'):r.live?'min':'min · sched';
+  const xfer=legs.length>1?legs.slice(1).map(l=>`Change at <b>${esc(ST[l.o]?.name||l.o)}</b> to the ${esc(l.line)} line toward ${esc(headEnd(l.head))}${l.plat?' · platform '+esc(l.plat):''}`).join('<br>'):'';
+  let eta='';
+  if(r.arr){
+    const lm=lastMile?Math.round(lastMile(r.arr)):null;
+    eta=`<span class="nw">${esc(off.name)} ${r.exact?'':'~'}<b>${fmt(r.arr)}</b></span>${lm!=null?` · <span class="nw">${esc(to.label)} ~<b>${fmt(addMin(r.arr,lm))}</b></span>`:''}`;
+  }
+  const meta=[`${esc(r.line)} line`,r.plat&&`platform ${esc(r.plat)}`,r.len&&`${r.len} cars`].filter(Boolean).join(' · ');
+  return`<li class="tr${i===0?' first':''}" style="--lc:${esc(r.color||'#888')}">
+    <div class="m">${m}<small>${unit}</small></div>
+    <div><div class="h">${legs.length>1?'':'Direct · '}toward ${esc(r.dest)}</div>
+      <div class="d">${meta}${r.delay>=2?` · <span class="late nw">${r.delay} min late</span>`:''}</div>
+      ${xfer?`<div class="xfer">${xfer}</div>`:''}
+      <div class="eta">${eta}</div></div></li>`;
+}
+function skipHtml(skip,off){
+  if(!skip.length)return'';
+  return`<div class="skiph">Not your train — these don't go to ${esc(off.name)}</div><ul class="skip">${skip.map(e=>`<li style="--lc:${esc(e.color||'#888')}"><span class="sw"></span><b>${e.min<=0?'Now':e.min+' min'}</b><span>${esc(e.dest)} · platform ${esc(e.plat)}</span></li>`).join('')}</ul>`;
+}
+setInterval(()=>{if(view==='station'&&document.visibilityState==='visible'&&Date.now()-boardAt>28000)loadBoard(false)},10000);
+document.addEventListener('visibilitychange',()=>{if(view==='station'&&document.visibilityState==='visible'&&Date.now()-boardAt>15000)loadBoard(false)});
+// jump from a plan card to the live board for its first train
+$('#results').addEventListener('click',e=>{
+  const b=e.target.closest('[data-board]');if(!b)return;
+  const[at,off]=b.dataset.board.split('|');
+  setView('station',{at,to:S.to,off});window.scrollTo(0,0);
+});
+
 // ---------- settings ----------
 function renderSettings(){
   $('#favList').innerHTML=S.favs.map((f,i)=>`<div class="fav" data-i="${i}">
@@ -701,7 +917,7 @@ function renderSettings(){
         <option value="">Let the planner choose</option>
         ${(f.lat!=null?[...STATIONS].sort((a,b)=>hav(f,a)-hav(f,b)):STATIONS).map(st=>`<option value="${st.abbr}" ${f.stn===st.abbr?'selected':''}>${esc(st.name)}${f.lat!=null?` · ${hav(f,st).toFixed(1)} km`:''}</option>`).join('')}
       </select></label></div>`).join('');
-  $('#sPark').value=S.park;$('#sParkDest').value=S.parkDest;$('#sWalk').value=S.walk;$('#sTraffic').value=S.traffic;$('#sKey').value=S.key;
+  $('#sPark').value=S.park;$('#sParkDest').value=S.parkDest;$('#sWalk').value=S.walk;$('#sTraffic').value=S.traffic;$('#sKey').value=S.key;$('#sAutoSt').checked=S.autoStation!==false;
   $('#stnList').innerHTML=STATIONS.filter(s=>!['SFIA','MLBR','SBRN','SSAN','COLM','DALY','BALB','GLEN','24TH','16TH','CIVC','POWL','MONT','EMBR'].includes(s.abbr)).map(s=>`<label><input type="checkbox" data-stn="${s.abbr}" ${S.off.includes(s.abbr)?'':'checked'}>${esc(s.name)}</label>`).join('');
 }
 $('#openSettings').addEventListener('click',()=>{renderSettings();$('#settings').showModal()});
@@ -713,6 +929,7 @@ $('#settings').addEventListener('input',e=>{
   if(t.dataset.stn){S.off=t.checked?S.off.filter(x=>x!==t.dataset.stn):[...S.off,t.dataset.stn]}
   if(t.id==='sPark')S.park=+t.value||0;if(t.id==='sParkDest')S.parkDest=+t.value||0;if(t.id==='sWalk')S.walk=+t.value||4.8;if(t.id==='sTraffic')S.traffic=+t.value||1;
   if(t.id==='sKey'){S.key=t.value.trim();gmaps=null}
+  if(t.id==='sAutoSt')S.autoStation=t.checked;
   save();
 });
 $('#settings').addEventListener('change',e=>{const t=e.target,box=t.closest('.fav');if(box&&t.dataset.f==='stn'){S.favs[+box.dataset.i].stn=t.value||null;save()}});
@@ -737,7 +954,19 @@ setMode('now');renderPickers();
 save();
 if(!storeOK)setTimeout(()=>toast('This browser isn\'t keeping data (private tab?). Open in Safari and Add to Home Screen.'),800);
 else if(!hasData(S))setTimeout(()=>toast('No places yet: Settings → paste your setup link, or add addresses'),800);
-if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();
+if(/(^#|&)station\b/.test(BOOT_HASH))setView('station');
+else if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();
+// already allowed location? If you're standing at a station, open its live board.
+(async()=>{
+  if(S.autoStation===false)return;
+  try{const p=await navigator.permissions?.query({name:'geolocation'});if(!p||p.state!=='granted')return}catch{return}
+  const r=await locate(true);
+  if(r&&r.km<=0.35){
+    if(view==='station'&&stAt===r.s.abbr)return;
+    S.stAt=r.s.abbr;save();setView('station',{at:r.s.abbr,to:defaultStTo(r.s)});
+    $('#here').textContent=`You're at ${r.s.name}`;
+  }
+})();
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>

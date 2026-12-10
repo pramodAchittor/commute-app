@@ -17,7 +17,7 @@ function el() { const e = { value: '', innerHTML: '', textContent: '', hidden: f
 function makeWindow(hash) {
   const els = new Map(), store = new Map(), toasts = [];
   const document = { querySelector: s => (els.has(s) || els.set(s, el()), els.get(s)), querySelectorAll: () => [],
-    getElementById: id => document.querySelector('#' + id), createElement: el, head: el(), visibilityState: 'hidden' };
+    getElementById: id => document.querySelector('#' + id), createElement: el, head: el(), visibilityState: 'hidden', addEventListener() {} };
   const w = { document, toasts, console: { log() {}, warn() {}, error: (...a) => toasts.push('ERR ' + a.join(' ')) },
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash, pathname: '/commute-app/', origin: 'https://example.test', protocol: 'http:' },
