@@ -59,6 +59,11 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 .when{display:flex;gap:8px;margin-top:8px;align-items:center}
 .when input{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
 .go{width:100%;height:52px;margin-top:14px;border:0;border-radius:14px;background:var(--acc);color:var(--accInk);font-weight:700;font-size:17px}
+.sum{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);min-height:56px}
+.sum #sumTxt{display:block;font:800 20px/1.2 Archivo,Inter,sans-serif}
+.sum small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.sum .chev{color:var(--acc);font-weight:600;font-size:14px;white-space:nowrap}
+.sheet{border:1px solid var(--line);border-radius:16px;padding:4px 12px 12px;margin-top:8px}
 .carat{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--card);display:flex;justify-content:space-between;gap:8px;align-items:center}
 .carat button{border:0;background:none;color:var(--acc);font-weight:600;min-height:32px}
 </style>
@@ -74,6 +79,9 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 </div>
 
 <section id="planView">
+<button type="button" class="sum" id="sumBtn" aria-expanded="false" aria-controls="sheet"><span><span id="sumTxt">Where to?</span><small id="sumSub"></small></span><span class="chev" aria-hidden="true">Change</span></button>
+<div class="carat" id="carAt" hidden></div>
+<div class="sheet" id="sheet" hidden>
 <form class="ask" id="askForm" autocomplete="off">
   <span class="askbox"><input id="ask" placeholder="work by 8 · home now · work at 7:15" aria-label="Ask in words" enterkeyhint="go"><button type="button" class="clr" id="askClear" aria-label="Clear" hidden>×</button></span>
   <button type="submit">Go</button>
@@ -93,8 +101,8 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
   <input type="time" id="whenTime" aria-label="Time" step="300">
   <input type="date" id="whenDate" aria-label="Date">
 </div>
-<div class="carat" id="carAt" hidden></div>
-<button class="go" id="planBtn" type="button">Show my top 3</button>
+<button class="go" id="planBtn" type="button">Done</button>
+</div>
 
 <style>
 .status{margin:18px 0 6px;font-size:14px;color:var(--mut);min-height:20px}
@@ -131,6 +139,16 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 .skel{height:180px;border-radius:18px;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sh 1.2s infinite linear;margin:12px 0}
 @keyframes sh{to{background-position:-200% 0}}
 .empty{padding:28px 8px;text-align:center;color:var(--mut)}
+details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+.more{margin-top:8px}.more>summary{font-size:14px;font-weight:600;color:var(--acc);min-height:32px;display:flex;align-items:center}
+.alt{border-top:1px solid var(--line);padding:0 4px}
+.alt>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:58px;padding:8px 0}
+.alt>summary .num{font-family:Archivo,sans-serif;font-size:20px}
+.alt>summary small{display:block;font-size:13px;color:var(--mut)}
+.alt>summary .chev{font-size:22px;color:var(--mut);transition:transform .15s}.alt[open]>summary .chev{transform:rotate(90deg)}
+.alt[open]{padding-bottom:12px}
+.wrong{margin-top:4px}.wrong>summary{font-size:14px;font-weight:600;color:var(--acc);min-height:40px;display:flex;align-items:center}
+.tr[data-ri]{cursor:pointer}.tr .tap{font-size:13px;color:var(--acc);font-weight:600;margin-top:6px}
 .pick{display:grid;gap:8px;margin:4px 0 12px}
 .pick label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .pick select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;width:100%}
@@ -363,7 +381,7 @@ function renderPickers(){
   $('#toChips').innerHTML=S.favs.map(f=>`<button type="button" class="chip" data-id="${esc(f.id)}" aria-pressed="${f.id===S.to}">${esc(f.label)}</button>`).join('');
   defaultFrom();
   $('#fromSel').innerHTML=S.favs.filter(f=>f.id!==S.to).map(f=>`<option value="${esc(f.id)}" ${f.id===S.from?'selected':''}>${esc(f.label)}</option>`).join('');
-  renderCarAt();
+  renderCarAt();renderSum();
 }
 function defaultFrom(){
   const to=fav(S.to);if(!to)return;
@@ -374,6 +392,17 @@ function defaultFrom(){
 // the remembered car station only counts on the day you parked there
 const selDay=()=>mode==='now'?localDate(new Date()):($('#whenDate').value||localDate(new Date()));
 const carFor=day=>S.carAt&&(S.carAtDay||localDate(new Date()))===day?S.carAt:null;
+function renderSum(){
+  const to=fav(S.to),from=fav(S.from);
+  if(!to){$('#sumTxt').textContent='Where to?';$('#sumSub').textContent='';return}
+  let w='leave now';
+  if(mode!=='now'){const[h,m]=($('#whenTime').value||'').split(':').map(Number);const[y,mo,d]=($('#whenDate').value||'').split('-').map(Number);
+    if(!isNaN(h)&&y){const t=new Date(y,mo-1,d,h,m);w=(mode==='arrive'?'arrive by ':'leave ')+fmt(t)+dayTag(t)}}
+  $('#sumTxt').textContent=`To ${to.label} · ${w}`;
+  $('#sumSub').textContent=from?`from ${from.label}`:'';
+}
+function openSheet(on){$('#sheet').hidden=!on;$('#sumBtn').setAttribute('aria-expanded',on)}
+$('#sumBtn').addEventListener('click',()=>openSheet($('#sheet').hidden));
 function renderCarAt(){
   const el=$('#carAt');const from=fav(S.from),to=fav(S.to);const carAt=carFor(selDay());
   if(carAt&&ST[carAt]&&from&&to&&!from.car&&to.car){el.hidden=false;el.innerHTML=`<span>Your car is at <b>${esc(ST[carAt].name)}</b> BART</span><button type="button" id="clearCar">Not there</button>`}
@@ -381,9 +410,9 @@ function renderCarAt(){
   else el.hidden=true;
 }
 $('#toChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.to=b.dataset.id;if(S.from===S.to)S.from=null;S.from=null;save();renderPickers();plan()});
-$('#fromSel').addEventListener('change',e=>{S.from=e.target.value;save();renderCarAt()});
+$('#fromSel').addEventListener('change',e=>{S.from=e.target.value;save();renderCarAt();renderSum();plan()});
 $('#carAt').addEventListener('click',e=>{if(e.target.id==='clearCar'){S.carAt=null;save();renderCarAt();plan()}});
-document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{setMode(b.dataset.mode);plan()}));
 function setMode(m,time){
   mode=m;setTimeout(renderCarAt);document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
   $('#whenRow').hidden=m==='now';
@@ -391,13 +420,15 @@ function setMode(m,time){
     const d=time||(()=>{const t=new Date();if(m==='arrive'){t.setMinutes(0);t.setHours(t.getHours()+(t.getHours()<7?0:1));if(t.getHours()<7)t.setHours(8)}else{t.setMinutes(Math.ceil(t.getMinutes()/5)*5)}return t})();
     $('#whenTime').value=`${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#whenDate').value=localDate(d);
   }
+  renderSum();
 }
-$('#planBtn').addEventListener('click',()=>plan(true));
-$('#whenDate').addEventListener('change',renderCarAt);
+$('#planBtn').addEventListener('click',()=>{openSheet(false);plan(true)});
+$('#whenDate').addEventListener('change',()=>{renderCarAt();renderSum();plan()});
+$('#whenTime').addEventListener('change',()=>{renderSum();plan()});
 const syncClear=()=>{$('#askClear').hidden=!$('#ask').value};
 $('#ask').addEventListener('input',syncClear);
 $('#askClear').addEventListener('click',()=>{$('#ask').value='';syncClear();$('#ask').focus()});
-$('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#ask').value.trim();if(!q)return;if(parseAsk(q)){$('#ask').blur();plan(true)}});
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#ask').value.trim();if(!q)return;if(parseAsk(q)){$('#ask').blur();openSheet(false);plan(true)}});
 
 // "work by 8", "home now", "work at 7:15", "arrive tomorrow 5;30 pm to home", "home 6pm friday"
 function parseAsk(q){
@@ -710,19 +741,24 @@ function render(r,from,to,when,arrive){
   const{top,drive}=r;const st=$('#status'),res=$('#results');
   if(!top.length){st.textContent='';res.innerHTML=`<div class="empty">No BART trips found for that time. BART may not be running then — try another time.</div>`;return}
   st.textContent=`${from.label} → ${to.label} · ${arrive?'arrive by '+fmt(when)+dayTag(when):mode==='leave'?'leave '+fmt(when)+dayTag(when):'leaving now'}`;
-  const labels=top.map((o,i)=>i===0?'Top pick':'');
+  const body=o=>`${strip(o)}
+      <details class="more"><summary>Details</summary>
+        <ol class="steps">${o.segs.map(stepHtml).join('')}</ol>
+        ${o.also&&o.also.length?`<div class="also">Same train also boards at ${o.also.slice(0,3).map(x=>`${esc(ST[x.st].name)} (leave ${fmt(x.leave)})`).join(', ')}</div>`:''}
+        ${o.fare?`<div class="also">BART fare $${o.fare.toFixed(2)}</div>`:''}
+      </details>
+      <div class="live" data-live="${esc(o.id)}"></div>
+      <div class="acts">${o.trip||o.kind==='drive'?`<button type="button" class="pri" data-take="${esc(o.id)}">Taking this</button>`:''}${directionsLink(o)}</div>`;
   res.innerHTML=top.map((o,i)=>{
-    const tags=[labels[i]&&`<span class="badge">${labels[i]}</span>`,o.total<top[0].total&&i!==0&&'<span class="badge soft">Shorter trip</span>',o.kind==='drive'&&'<span class="badge soft">No train</span>',o.pref&&'<span class="badge soft">Preferred</span>'].filter(Boolean).join('');
+    if(i>0)return`<details class="alt" data-id="${esc(o.id)}"><summary><span><b class="num">${fmt(o.leave)}</b> → ${fmt(o.arrive)}<small>${esc(o.title)} · ${o.total} min${o.pref?' · preferred':''}${o.kind==='drive'?' · no train':''}</small></span><span class="chev" aria-hidden="true">›</span></summary>
+      <div class="cd" data-cd="${esc(o.id)}">${countdown(o)}</div>${body(o)}</details>`;
+    const tags=[o.kind==='drive'&&'<span class="badge soft">No train</span>',o.pref&&'<span class="badge soft">Preferred</span>'].filter(Boolean).join('');
     return`<article class="opt" data-id="${esc(o.id)}">
-      <div class="rank">Option ${i+1} · ${esc(o.title)} ${tags}</div>
+      <div class="rank">${esc(o.title)} ${tags}</div>
       <div class="head"><div class="big"><small>Leave</small>${fmt(o.leave)}</div><div class="arr">arrive <b>${fmt(o.arrive)}</b><br>${o.total} min door to door</div></div>
       <div class="cd" data-cd="${esc(o.id)}">${countdown(o)}</div>
-      ${strip(o)}
-      <ol class="steps">${o.segs.map(stepHtml).join('')}</ol>
-      ${o.also&&o.also.length?`<div class="also">Same train also boards at ${o.also.slice(0,3).map(x=>`${esc(ST[x.st].name)} (leave ${fmt(x.leave)})`).join(', ')}</div>`:''}
-      <div class="live" data-live="${esc(o.id)}"></div>
-      <div class="acts">${(()=>{const tr=o.segs.filter(s=>s.k==='train');return tr.length?`<button type="button" data-board="${esc(tr[0].leg.o)}|${esc(tr[tr.length-1].leg.d)}">Live board</button>`:''})()}${o.kind==='pnr'||o.kind==='drive'?`<button type="button" class="pri" data-take="${esc(o.id)}">Taking this</button>`:''}${directionsLink(o)}${o.fare?`<span style="align-self:center;font-size:13px;color:var(--mut)">BART fare $${o.fare.toFixed(2)}</span>`:''}</div>
-    </article>`}).join('')+
+      ${body(o)}
+    </article>${top.length>1?'<div class="skiph">Other options</div>':''}`}).join('')+
     (drive&&!top.includes(drive)?`<div class="ref">For comparison, driving all the way: leave <b>${fmt(drive.leave)}</b>, arrive <b>${fmt(drive.arrive)}</b> (${drive.total} min, plus parking).</div>`:'');
   $('#foot').textContent=`Drive times: ${driveSource==='live'?'live Google traffic':'typical estimates for this day and hour (add a Google key in Settings for live traffic)'}. Trains: BART schedule with live departure checks. Updated ${fmt(new Date())}.`;
 }
@@ -735,6 +771,8 @@ $('#results').addEventListener('click',e=>{
   else if(!from.car&&to.car){S.carAt=null;save();toast('Have a good trip home')}
   else save();
   renderCarAt();syncRideBtn();
+  // leaving within the hour: go straight to the live board for this train's station
+  if(o.trip&&mins(new Date(),o.leave)<=60){const L=o.trip.legs;setView('station',{at:L[0].o,to:to.id,off:L[L.length-1].d});window.scrollTo(0,0)}
 });
 
 // live departure check for the first train of each option leaving within 90 min
@@ -761,7 +799,7 @@ setInterval(()=>{if(mode==='now'&&view==='plan'&&window.__lastPlan&&document.vis
 // Finds your exact train in BART's route timetable, then looks for it on the live departure boards
 // of the next stops ahead. The board's minutes minus the timetable gives how late it's running,
 // which carries through to your stop, any transfer, and the walk or drive at the end.
-let rideSeq=0,rp=null;
+let rideSeq=0,rp=null,pickOpen=false;
 const legStore=l=>({o:l.o,d:l.d,dep:+l.dep,arr:+l.arr,route:l.route,head:l.head,line:l.line,color:l.color,plat:l.plat});
 const legLoad=l=>({...l,dep:new Date(l.dep),arr:new Date(l.arr)});
 function activeRide(now=Date.now()){
@@ -849,21 +887,21 @@ async function rideTrains(o,d,now){
 const stnOpts=sel=>[...STATIONS].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.abbr}" ${s.abbr===sel?'selected':''}>${esc(s.name)}</option>`).join('');
 async function showRide(refresh){
   const my=++rideSeq,now=new Date();
-  if(!refresh||!rp){const r=activeRide();rp=r?{o:r.legs[0].o,d:r.legs[r.legs.length-1].d,dep:r.legs[0].dep,to:r.to}:guessRide()}
+  if(!refresh||!rp){const r=activeRide();rp=r?{o:r.legs[0].o,d:r.legs[r.legs.length-1].d,dep:r.legs[0].dep,to:r.to}:{...guessRide(),guess:true};pickOpen=false}
   const st=$('#rideStatus'),res=$('#rideBoard');
   if(!refresh){$('#rideAlerts').innerHTML='';res.innerHTML='<div class="skel"></div>';st.textContent='Finding your train…';
     advisories().then(a=>{if(a.length&&view==='ride'&&my===rideSeq)$('#rideAlerts').innerHTML=a.map(t=>`<div class="alert"><b>BART advisory:</b> ${esc(t)}</div>`).join('')});}
   const trains=await rideTrains(rp.o,rp.d,now);
   if(my!==rideSeq||view!=='ride')return;
   let t=trains.find(x=>rp.dep&&Math.abs(x.dep-rp.dep)<MIN)||[...trains].reverse().find(x=>x.dep<=now)||trains[0];
-  const pick=`<div class="pick">
+  const pick=open=>`<details class="wrong"${open||pickOpen?' open':''}><summary>${rp.guess?`Guessed the ${t?fmt(t.dep):''} from ${esc(ST[rp.o]?.name)}. Not yours? Change it`:'Wrong train? Change it'}</summary><div class="pick">
     <div class="grid2"><label>Got on at<select data-rp="o">${stnOpts(rp.o)}</select></label><label>Getting off at<select data-rp="d">${stnOpts(rp.d)}</select></label></div>
     ${trains.length?`<label>Your train (left ${esc(ST[rp.o]?.name)} at)</label><div class="chips">${trains.map(x=>`<button type="button" class="chip" data-rdep="${+x.dep}" aria-pressed="${x===t}">${fmt(x.dep)}</button>`).join('')}</div>`:''}
-  </div>`;
-  if(!t){st.textContent='';res.innerHTML=pick+`<div class="empty">No trains from ${esc(ST[rp.o]?.name)} to ${esc(ST[rp.d]?.name)} in the last hour. Check the stations.</div>`;return}
+  </div></details>`;
+  if(!t){st.textContent='';res.innerHTML=pick(true)+`<div class="empty">No trains from ${esc(ST[rp.o]?.name)} to ${esc(ST[rp.d]?.name)} in the last hour. Check the stations.</div>`;return}
   rp.dep=+t.dep;S.ride={to:rp.to,legs:t.legs.map(legStore)};save();syncRideBtn();
   const to=fav(rp.to);
-  let r;try{r=await rideETA(t.legs.map(l=>({...l})),to,now)}catch(e){console.error(e);if(my===rideSeq)res.innerHTML=pick+`<div class="empty">Couldn't reach BART. Check your connection.</div>`;return}
+  let r;try{r=await rideETA(t.legs.map(l=>({...l})),to,now)}catch(e){console.error(e);if(my===rideSeq)res.innerHTML=pick(true)+`<div class="empty">Couldn't reach BART. Check your connection.</div>`;return}
   if(my!==rideSeq||view!=='ride')return;
   renderRide(r,to,pick,now);
 }
@@ -877,30 +915,31 @@ function renderRide(r,to,pick,now){
     return`<li><span class="t">${fmt(ld)}</span><span class="dot" style="background:${l.color}"></span><span><b>${esc(ST[l.o]?.name||l.o)}</b> → ${esc(ST[l.d]?.name||l.d)}<span class="sub">${esc(l.line)} line toward ${esc(l.head)} · arrive ${x.delay?`<span class="was">${fmt(l.arr)}</span>`:''}${fmt(x.liveArr)}${x.live?' live':' scheduled'}</span></span></li>`}).join('')
     +(r.door?`<li><span class="t">${fmt(r.door)}</span><span class="dot ${to.car?'':'walk'}"></span><span>At ${esc(to.label)}<span class="sub">${esc(r.doorTxt)}</span></span></li>`:'');
   $('#rideStatus').textContent=`On the train · ${ST[r.legs[0].o]?.name} → ${r.off?.name}`;
-  $('#rideBoard').innerHTML=pick+`<article class="opt">
+  $('#rideBoard').innerHTML=`<article class="opt">
     <div class="rank">Live ETA <span class="badge${anyLive?'':' soft'}">${anyLive?'Live':'Schedule only'}</span></div>
     <div class="head"><div class="big"><small>Arrive</small>${fmt(r.arrive)}</div><div class="arr">at ${esc(r.off?.name||'')}<br>${!anyLive?'per timetable':late>=2?`running ${late} min late`:'on time'}</div></div>
     ${r.door?`<div class="cd ${late>=2?'late':'ok'}">At ${esc(to.label)} about ${fmt(r.door)}</div>`:''}
     ${where?`<div class="cd">${where}</div>`:''}
     ${r.notes.map(n=>`<div class="alert">${esc(n)}</div>`).join('')}
-    <ol class="steps">${steps}</ol>
+    <details class="more"><summary>Details</summary><ol class="steps">${steps}</ol></details>
     <div class="acts"><button type="button" class="pri" data-ride="refresh">Refresh</button><button type="button" data-ride="end">Off the train</button></div>
-  </article>`;
+  </article>${pick(false)}`;
   $('#rideFoot').textContent=`${anyLive?'Live: your train found on BART departure boards at the stops ahead.':'Your train isn\'t on a live board yet, so times are from the timetable.'} Updates every 45 s. Updated ${fmt(new Date())}.`;
 }
 $('#rideBoard').addEventListener('click',e=>{
   const c=e.target.closest('[data-rdep]'),a=e.target.closest('[data-ride]');
-  if(c&&rp){rp.dep=+c.dataset.rdep;showRide(true)}
+  if(c&&rp){rp.dep=+c.dataset.rdep;rp.guess=false;pickOpen=false;showRide(true)}
   if(a?.dataset.ride==='refresh')showRide(true);
-  if(a?.dataset.ride==='end'){S.ride=null;rp=null;save();syncRideBtn();toast('Ride ended');setView('plan');plan()}
+  if(a?.dataset.ride==='end'){S.ride=null;rp=null;save();syncRideBtn();toast('Ride ended');setView('plan')}
 });
-$('#rideBoard').addEventListener('change',e=>{const s=e.target.closest('[data-rp]');if(s&&rp){rp[s.dataset.rp]=s.value;rp.dep=null;showRide(true)}});
+$('#rideBoard').addEventListener('change',e=>{const s=e.target.closest('[data-rp]');if(s&&rp){rp[s.dataset.rp]=s.value;rp.dep=null;pickOpen=true;showRide(true)}});
+$('#rideBoard').addEventListener('toggle',e=>{if(e.target.classList?.contains('wrong'))pickOpen=e.target.open},true);
 setInterval(()=>{if(view==='ride'&&document.visibilityState==='visible')showRide(true)},45000);
 
 // ---------- station view ----------
 // "I'm on the platform": live departures from this station, split into trains that get you to
 // your destination (direct or with a transfer) and trains to skip.
-let view='plan',stAt=null,stTo=null,stOff=null,boardSeq=0,boardAt=0;
+let view='plan',stAt=null,stTo=null,stOff=null,boardSeq=0,boardAt=0,boardRows=[];
 const NC=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
 const nearest=p=>STATIONS.map(s=>({s,km:hav(p,s)})).sort((a,b)=>a.km-b.km)[0];
 function setView(v,opts={}){
@@ -908,6 +947,8 @@ function setView(v,opts={}){
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
   $('#planView').hidden=v!=='plan';$('#stationView').hidden=v!=='station';$('#rideView').hidden=v!=='ride';
   if(v==='ride'){rp=null;showRide()}
+  // no Go button any more: the planner always has an answer when you open it
+  if(v==='plan'&&(!window.__lastPlan||mode==='now'))plan();
   if(v==='station'){
     if(opts.at)stAt=opts.at;
     if(!ST[stAt])stAt=ST[S.stAt]?S.stAt:defaultStation();
@@ -1028,6 +1069,7 @@ async function loadBoard(showLoading){
     bd.innerHTML=`<div class="empty">No trains from ${esc(at.name)} to ${esc(off.name)} right now.${live.length?'':' BART may not be running at this hour.'}</div>`+skipHtml(skip,off);
     $('#stFoot').textContent='';return;
   }
+  boardRows=shown;
   bd.innerHTML=`<ol class="trains">${shown.map((r,i)=>trainRow(r,i,off,to,lastMile)).join('')}</ol>`+skipHtml(skip,off);
   $('#stFoot').textContent=`Live BART departures, refreshed every 30 seconds while open. Updated ${fmt(new Date())}.`;
 }
@@ -1042,12 +1084,13 @@ function trainRow(r,i,off,to,lastMile){
     eta=`<span class="nw">${esc(off.name)} ${r.exact?'':'~'}<b>${fmt(r.arr)}</b></span>${lm!=null?` · <span class="nw">${esc(to.label)} ~<b>${fmt(addMin(r.arr,lm))}</b></span>`:''}`;
   }
   const meta=[`${esc(r.line)} line`,r.plat&&`platform ${esc(r.plat)}`,r.len&&`${r.len} cars`].filter(Boolean).join(' · ');
-  return`<li class="tr${i===0?' first':''}" style="--lc:${esc(r.color||'#888')}">
+  const tap=t&&r.exact;
+  return`<li class="tr${i===0?' first':''}" style="--lc:${esc(r.color||'#888')}"${tap?` data-ri="${i}" role="button" tabindex="0"`:''}>
     <div class="m">${m}<small>${unit}</small></div>
     <div><div class="h">${legs.length>1?'':'Direct · '}toward ${esc(r.dest)}</div>
       <div class="d">${meta}${r.delay>=2?` · <span class="late nw">${r.delay} min late</span>`:''}</div>
       ${xfer?`<div class="xfer">${xfer}</div>`:''}
-      <div class="eta">${eta}</div></div></li>`;
+      <div class="eta">${eta}</div>${tap?'<div class="tap">On this one? Tap for live ETA ›</div>':''}</div></li>`;
 }
 function skipHtml(skip,off){
   if(!skip.length)return'';
@@ -1055,6 +1098,11 @@ function skipHtml(skip,off){
 }
 setInterval(()=>{if(view==='station'&&document.visibilityState==='visible'&&Date.now()-boardAt>28000)loadBoard(false)},10000);
 document.addEventListener('visibilitychange',()=>{if(view==='station'&&document.visibilityState==='visible'&&Date.now()-boardAt>15000)loadBoard(false)});
+// tap the train you boarded: the On a train view follows it live
+$('#board').addEventListener('click',e=>{
+  const li=e.target.closest('[data-ri]');const r=li&&boardRows[+li.dataset.ri];if(!r?.trip)return;
+  S.ride={to:stTo,legs:r.trip.legs.map(legStore)};save();syncRideBtn();setView('ride');window.scrollTo(0,0);
+});
 // jump from a plan card to the live board for its first train
 $('#results').addEventListener('click',e=>{
   const b=e.target.closest('[data-board]');if(!b)return;
