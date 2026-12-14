@@ -70,6 +70,7 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 <div class="tabs" role="group" aria-label="View">
   <button type="button" data-view="plan" aria-pressed="true">Plan a trip</button>
   <button type="button" data-view="station" aria-pressed="false">At a station</button>
+  <button type="button" data-view="ride" aria-pressed="false">On a train</button>
 </div>
 
 <section id="planView">
@@ -130,6 +131,11 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 .skel{height:180px;border-radius:18px;background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sh 1.2s infinite linear;margin:12px 0}
 @keyframes sh{to{background-position:-200% 0}}
 .empty{padding:28px 8px;text-align:center;color:var(--mut)}
+.pick{display:grid;gap:8px;margin:4px 0 12px}
+.pick label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+.pick select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px;width:100%}
+.pick .chips .chip{min-height:40px;padding:0 12px;font-size:14px}
+.steps .was{text-decoration:line-through;color:var(--mut);font-weight:500;margin-right:4px}
 </style>
 <div class="status" id="status" aria-live="polite"></div>
 <div id="alerts"></div>
@@ -138,9 +144,10 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
 </section>
 
 <style>
-.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:6px 0 12px;border-radius:14px;background:var(--card)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:6px 0 12px;border-radius:14px;background:var(--card)}
 .tabs button{height:42px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs button.live::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle}
 .atrow{display:flex;gap:8px}
 .atrow select{flex:1;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 12px;font:700 18px/1 Archivo,Inter,sans-serif}
 .ghost{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;white-space:nowrap}
@@ -176,6 +183,12 @@ header h1{font-size:28px;line-height:1.05;margin:0;font-weight:800;letter-spacin
   <div id="stAlerts"></div>
   <div id="board"></div>
   <div class="foot" id="stFoot"></div>
+</section>
+<section id="rideView" hidden>
+  <div class="status" id="rideStatus" aria-live="polite"></div>
+  <div id="rideAlerts"></div>
+  <div id="rideBoard"></div>
+  <div class="foot" id="rideFoot"></div>
 </section>
 
 </div>
@@ -717,9 +730,11 @@ $('#results').addEventListener('click',e=>{
   const b=e.target.closest('[data-take]');if(!b)return;
   const o=window.__lastPlan?.opts.all.find(x=>x.id===b.dataset.take);if(!o)return;
   const from=window.__lastPlan.from,to=window.__lastPlan.to;
+  if(o.trip)S.ride={to:to.id,legs:o.trip.legs.map(legStore)};
   if(from.car&&!to.car){S.carAt=o.kind==='drive'?'drove':o.station;S.carAtDay=localDate(o.leave);save();toast(o.kind==='drive'?'Got it — driving in today':`Got it — car at ${ST[o.station].name} for the trip home`)}
   else if(!from.car&&to.car){S.carAt=null;save();toast('Have a good trip home')}
-  renderCarAt();
+  else save();
+  renderCarAt();syncRideBtn();
 });
 
 // live departure check for the first train of each option leaving within 90 min
@@ -740,7 +755,147 @@ async function attachLive(r){
   }
 }
 setInterval(()=>{const r=window.__lastPlan;if(!r)return;for(const o of r.opts.top){const el=document.querySelector(`[data-cd="${CSS.escape(o.id)}"]`);if(el)el.textContent=countdown(o)}},30000);
-setInterval(()=>{if(mode==='now'&&window.__lastPlan&&document.visibilityState==='visible')plan()},180000);
+setInterval(()=>{if(mode==='now'&&view==='plan'&&window.__lastPlan&&document.visibilityState==='visible')plan()},180000);
+
+// ---------- on a train: live ETA ----------
+// Finds your exact train in BART's route timetable, then looks for it on the live departure boards
+// of the next stops ahead. The board's minutes minus the timetable gives how late it's running,
+// which carries through to your stop, any transfer, and the walk or drive at the end.
+let rideSeq=0,rp=null;
+const legStore=l=>({o:l.o,d:l.d,dep:+l.dep,arr:+l.arr,route:l.route,head:l.head,line:l.line,color:l.color,plat:l.plat});
+const legLoad=l=>({...l,dep:new Date(l.dep),arr:new Date(l.arr)});
+function activeRide(now=Date.now()){
+  const r=S.ride;if(!r||!Array.isArray(r.legs)||!r.legs.length)return null;
+  return now>=r.legs[0].dep-30*MIN&&now<=r.legs[r.legs.length-1].arr+45*MIN?r:null;
+}
+// a green dot on the tab while a ride you're taking is under way
+function syncRideBtn(){const b=document.querySelector('[data-view="ride"]');if(b)b.classList.toggle('live',!!activeRide())}
+const tod=s=>{const m=String(s||'').match(/(\d+):(\d+)\s*(AM|PM)/i);if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;return h*60+ +m[2]};
+async function routeSched(route,day){
+  const ds=`${day.getMonth()+1}/${day.getDate()}/${day.getFullYear()}`,key='rs:'+route+':'+ds;
+  if(memo.has(key))return memo.get(key);
+  const p=fetch(`https://api.bart.gov/api/sched.aspx?cmd=routesched&route=${route}&date=${encodeURIComponent(ds)}&key=${BART_KEY}&json=y`).then(r=>r.json())
+    .then(j=>arr(j?.root?.route?.train).map(t=>arr(t.stop).map(s=>({st:s['@station'],m:tod(s['@origTime'])})).filter(s=>s.m!=null)))
+    .catch(e=>{memo.delete(key);console.warn('routesched',e);return[]});
+  memo.set(key,p);return p;
+}
+// every stop this leg's train makes from boarding to getting off, with timetable times, plus where the train ends
+async function legStops(leg){
+  const svc=new Date(leg.dep);if(svc.getHours()<3)svc.setDate(svc.getDate()-1);
+  const dm=leg.dep.getHours()*60+leg.dep.getMinutes(),gap=(a,b)=>{const d=((a-b)%1440+1440)%1440;return Math.min(d,1440-d)};
+  for(const t of await routeSched(leg.route,svc)){
+    const i=t.findIndex(s=>s.st===leg.o&&gap(s.m,dm)<=1);if(i<0)continue;
+    const j=t.findIndex((s,k)=>k>i&&s.st===leg.d);if(j<0)continue;
+    return{stops:t.slice(i,j+1).map(s=>({st:s.st,t:addMin(leg.dep,((s.m-t[i].m)%1440+1440)%1440)})),term:t[t.length-1].st};
+  }
+  return null;
+}
+function etdFor(list,leg,term){
+  const line=(leg.line||'').toLowerCase(),head=(leg.head||'').toLowerCase();
+  const col=x=>!x.colorName||!line||x.colorName.toLowerCase()===line;
+  const byTerm=term?list.filter(x=>x.abbr===term&&col(x)):[];
+  return byTerm.length?byTerm:list.filter(x=>col(x)&&(head.includes(x.dest.toLowerCase())||x.dest.toLowerCase().includes(head.split('/').pop().trim())));
+}
+// how late this leg's train is running, from the live boards at up to 3 stops ahead of it
+async function legLive(leg,now){
+  const info=await legStops(leg).catch(()=>null);
+  const path=info?info.stops:[{st:leg.o,t:leg.dep},{st:leg.d,t:leg.arr}];
+  const probes=path.filter(s=>s.t>=addMin(now,-8)&&s.st!==info?.term).slice(0,3);
+  const boards=await Promise.all(probes.map(p=>bartEtd(p.st)));
+  let best=null;
+  probes.forEach((p,k)=>{
+    const sched=(p.t-now)/MIN;
+    for(const x of etdFor(boards[k],leg,info?.term)){
+      const d=x.min-sched,rep=x.delay/60;
+      // the right train's lateness matches the delay BART reports for it; the next train along doesn't
+      if(d<-2||d>30||(Math.abs(d-rep)>4&&Math.abs(d)>3))continue;
+      const score=Math.abs(d-rep)+0.15*Math.abs(d)+k*0.5;
+      if(!best||score<best.score)best={score,delay:Math.max(0,Math.round(d))};
+    }
+  });
+  const delay=best?best.delay:0;
+  return{path,delay,live:!!best,liveArr:addMin(leg.arr,delay),next:path.find(s=>addMin(s.t,delay)>=addMin(now,-0.5))||null};
+}
+async function rideETA(legs,to,now=new Date()){
+  const res=[],notes=[];let ready=null;
+  for(let i=0;i<legs.length;i++){
+    let leg=legs[i],L=await legLive(leg,now);
+    // a transfer is missed only if you get there after the connecting train actually leaves (it may be late too)
+    if(ready&&addMin(leg.dep,L.delay)<ready){
+      const fin=legs[legs.length-1].d;
+      const t=(await bartTrips(leg.o,fin,'depart',ready,0,2)).find(t=>t.dep>=ready);
+      if(t){notes.push(`Likely to miss the ${fmt(leg.dep)} transfer at ${ST[leg.o]?.name||leg.o}. Next train ${fmt(t.legs[0].dep)}.`);legs=[...legs.slice(0,i),...t.legs];leg=legs[i];L=await legLive(leg,now)}
+    }
+    res.push({leg,...L});ready=L.liveArr;
+  }
+  const off=ST[legs[legs.length-1].d];let door=null,doorTxt='';
+  if(to&&to.lat!=null&&off){
+    if(to.car){try{const dm=await driveModel([off],[to],ready);const d=Math.round(dm(0,0,addMin(ready,3)));door=addMin(ready,3+d);doorTxt=`3 min to your car, drive ${d} min`}catch(e){console.warn(e)}}
+    else{const w=walkMin(off,to);door=addMin(ready,w);doorTxt=`walk ${w} min`}
+  }
+  return{res,arrive:ready,off,door,doorTxt,notes,legs};
+}
+// first guess at the boarding and getting-off stations, from your places
+function guessRide(){
+  const from=fav(S.from),to=fav(S.to),ok=f=>f&&f.lat!=null;const c=carFor(localDate(new Date()));const carSt=c&&ST[c]?ST[c]:null;
+  const end=(f,other)=>!ok(f)?null:!f.car?walkFor(f,1)[0]:carSt||prefSt(f)||(ok(other)?driveStations(f,other)[0]:null);
+  return{o:end(from,to)?.abbr||'WARM',d:end(to,from)?.abbr||'MONT',to:to?.id||null,dep:null};
+}
+async function rideTrains(o,d,now){
+  const [a,b]=await Promise.all([bartTrips(o,d,'depart',addMin(now,-60),0,4),bartTrips(o,d,'depart',now,0,1)]);
+  const seen=new Set();
+  return[...a,...b].filter(t=>{const k=+t.dep;if(seen.has(k))return false;seen.add(k);return t.arr>=addMin(now,-2)&&t.dep<=addMin(now,20)}).sort((x,y)=>x.dep-y.dep);
+}
+const stnOpts=sel=>[...STATIONS].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.abbr}" ${s.abbr===sel?'selected':''}>${esc(s.name)}</option>`).join('');
+async function showRide(refresh){
+  const my=++rideSeq,now=new Date();
+  if(!refresh||!rp){const r=activeRide();rp=r?{o:r.legs[0].o,d:r.legs[r.legs.length-1].d,dep:r.legs[0].dep,to:r.to}:guessRide()}
+  const st=$('#rideStatus'),res=$('#rideBoard');
+  if(!refresh){$('#rideAlerts').innerHTML='';res.innerHTML='<div class="skel"></div>';st.textContent='Finding your train…';
+    advisories().then(a=>{if(a.length&&view==='ride'&&my===rideSeq)$('#rideAlerts').innerHTML=a.map(t=>`<div class="alert"><b>BART advisory:</b> ${esc(t)}</div>`).join('')});}
+  const trains=await rideTrains(rp.o,rp.d,now);
+  if(my!==rideSeq||view!=='ride')return;
+  let t=trains.find(x=>rp.dep&&Math.abs(x.dep-rp.dep)<MIN)||[...trains].reverse().find(x=>x.dep<=now)||trains[0];
+  const pick=`<div class="pick">
+    <div class="grid2"><label>Got on at<select data-rp="o">${stnOpts(rp.o)}</select></label><label>Getting off at<select data-rp="d">${stnOpts(rp.d)}</select></label></div>
+    ${trains.length?`<label>Your train (left ${esc(ST[rp.o]?.name)} at)</label><div class="chips">${trains.map(x=>`<button type="button" class="chip" data-rdep="${+x.dep}" aria-pressed="${x===t}">${fmt(x.dep)}</button>`).join('')}</div>`:''}
+  </div>`;
+  if(!t){st.textContent='';res.innerHTML=pick+`<div class="empty">No trains from ${esc(ST[rp.o]?.name)} to ${esc(ST[rp.d]?.name)} in the last hour. Check the stations.</div>`;return}
+  rp.dep=+t.dep;S.ride={to:rp.to,legs:t.legs.map(legStore)};save();syncRideBtn();
+  const to=fav(rp.to);
+  let r;try{r=await rideETA(t.legs.map(l=>({...l})),to,now)}catch(e){console.error(e);if(my===rideSeq)res.innerHTML=pick+`<div class="empty">Couldn't reach BART. Check your connection.</div>`;return}
+  if(my!==rideSeq||view!=='ride')return;
+  renderRide(r,to,pick,now);
+}
+function renderRide(r,to,pick,now){
+  const last=r.res[r.res.length-1],anyLive=r.res.some(x=>x.live),late=last.delay;
+  const cur=r.res.find(x=>x.next)||last,nx=cur.next;
+  let where='';
+  if(nx){const at=addMin(nx.t,cur.delay),m=Math.max(0,mins(now,at)),nm=esc(ST[nx.st]?.name||nx.st);
+    where=nx.st===cur.leg.o&&cur===r.res[0]?`Train leaves ${nm} ${m<=0?'now':`in ${m} min`} (${fmt(at)})`:nx.st===cur.leg.o?`Transfer at ${nm}: train leaves ${fmt(at)}`:`Next stop ${nm} ${m<=0?'now':`in ${m} min`}`}
+  const steps=r.res.map(x=>{const l=x.leg,ld=addMin(l.dep,x.delay);
+    return`<li><span class="t">${fmt(ld)}</span><span class="dot" style="background:${l.color}"></span><span><b>${esc(ST[l.o]?.name||l.o)}</b> → ${esc(ST[l.d]?.name||l.d)}<span class="sub">${esc(l.line)} line toward ${esc(l.head)} · arrive ${x.delay?`<span class="was">${fmt(l.arr)}</span>`:''}${fmt(x.liveArr)}${x.live?' live':' scheduled'}</span></span></li>`}).join('')
+    +(r.door?`<li><span class="t">${fmt(r.door)}</span><span class="dot ${to.car?'':'walk'}"></span><span>At ${esc(to.label)}<span class="sub">${esc(r.doorTxt)}</span></span></li>`:'');
+  $('#rideStatus').textContent=`On the train · ${ST[r.legs[0].o]?.name} → ${r.off?.name}`;
+  $('#rideBoard').innerHTML=pick+`<article class="opt">
+    <div class="rank">Live ETA <span class="badge${anyLive?'':' soft'}">${anyLive?'Live':'Schedule only'}</span></div>
+    <div class="head"><div class="big"><small>Arrive</small>${fmt(r.arrive)}</div><div class="arr">at ${esc(r.off?.name||'')}<br>${!anyLive?'per timetable':late>=2?`running ${late} min late`:'on time'}</div></div>
+    ${r.door?`<div class="cd ${late>=2?'late':'ok'}">At ${esc(to.label)} about ${fmt(r.door)}</div>`:''}
+    ${where?`<div class="cd">${where}</div>`:''}
+    ${r.notes.map(n=>`<div class="alert">${esc(n)}</div>`).join('')}
+    <ol class="steps">${steps}</ol>
+    <div class="acts"><button type="button" class="pri" data-ride="refresh">Refresh</button><button type="button" data-ride="end">Off the train</button></div>
+  </article>`;
+  $('#rideFoot').textContent=`${anyLive?'Live: your train found on BART departure boards at the stops ahead.':'Your train isn\'t on a live board yet, so times are from the timetable.'} Updates every 45 s. Updated ${fmt(new Date())}.`;
+}
+$('#rideBoard').addEventListener('click',e=>{
+  const c=e.target.closest('[data-rdep]'),a=e.target.closest('[data-ride]');
+  if(c&&rp){rp.dep=+c.dataset.rdep;showRide(true)}
+  if(a?.dataset.ride==='refresh')showRide(true);
+  if(a?.dataset.ride==='end'){S.ride=null;rp=null;save();syncRideBtn();toast('Ride ended');setView('plan');plan()}
+});
+$('#rideBoard').addEventListener('change',e=>{const s=e.target.closest('[data-rp]');if(s&&rp){rp[s.dataset.rp]=s.value;rp.dep=null;showRide(true)}});
+setInterval(()=>{if(view==='ride'&&document.visibilityState==='visible')showRide(true)},45000);
 
 // ---------- station view ----------
 // "I'm on the platform": live departures from this station, split into trains that get you to
@@ -751,7 +906,8 @@ const nearest=p=>STATIONS.map(s=>({s,km:hav(p,s)})).sort((a,b)=>a.km-b.km)[0];
 function setView(v,opts={}){
   view=v;
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
-  $('#planView').hidden=v!=='plan';$('#stationView').hidden=v!=='station';
+  $('#planView').hidden=v!=='plan';$('#stationView').hidden=v!=='station';$('#rideView').hidden=v!=='ride';
+  if(v==='ride'){rp=null;showRide()}
   if(v==='station'){
     if(opts.at)stAt=opts.at;
     if(!ST[stAt])stAt=ST[S.stAt]?S.stAt:defaultStation();
@@ -954,15 +1110,18 @@ setMode('now');renderPickers();
 save();
 if(!storeOK)setTimeout(()=>toast('This browser isn\'t keeping data (private tab?). Open in Safari and Add to Home Screen.'),800);
 else if(!hasData(S))setTimeout(()=>toast('No places yet: Settings → paste your setup link, or add addresses'),800);
-if(/(^#|&)station\b/.test(BOOT_HASH))setView('station');
-else if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();
+{const r=activeRide(),n=Date.now();
+if(/(^#|&)ride\b/.test(BOOT_HASH)||r&&n>=r.legs[0].dep-2*MIN&&n<=r.legs[r.legs.length-1].arr+10*MIN)setView('ride');
+else if(/(^#|&)station\b/.test(BOOT_HASH))setView('station');
+else if(fav(S.to)&&fav(S.from)&&fav(S.to).lat!=null&&fav(S.from).lat!=null)plan();}
+syncRideBtn();
 // already allowed location? If you're standing at a station, open its live board.
 (async()=>{
-  if(S.autoStation===false)return;
+  if(S.autoStation===false||view==='ride')return;
   try{const p=await navigator.permissions?.query({name:'geolocation'});if(!p||p.state!=='granted')return}catch{return}
   const r=await locate(true);
   if(r&&r.km<=0.35){
-    if(view==='station'&&stAt===r.s.abbr)return;
+    if(view==='ride'||view==='station'&&stAt===r.s.abbr)return;
     S.stAt=r.s.abbr;save();setView('station',{at:r.s.abbr,to:defaultStTo(r.s)});
     $('#here').textContent=`You're at ${r.s.name}`;
   }
