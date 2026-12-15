@@ -1,10 +1,11 @@
 # Commute
 
-A phone web app that answers "how do I get to work right now?" or "how do I get there by 8?" with your top 3 options, combining drive, BART and walk.
+A responsive web app that answers "how do I get to work right now?" or "how do I get there by 8?" with your top 3 options, combining drive, BART and walk.
 
 ## What it does
 
-- **Where to**: tap a favorite (Work, Home, Apartment), or type `work by 8`, `home now`, `work at 7:15 tomorrow`, `arrive tomorrow 5:30 pm to home`, `home 6pm friday`.
+- **First trip**. Under **Saved places**, tap **Home** or **Work**, enter an address and choose **Find**. You can also use **Import setup link**.
+- **Where to?** Choose a saved place, swap the start and destination, or type `work by 8`, `home now`, `work at 7:15 tomorrow`, `arrive tomorrow 5:30 pm to home`, `home 6pm friday`.
 - **When**: Leave now, Leave at a time, or Arrive by a time.
 - **Options considered** for Home → Work:
   - Drive to any BART station along the corridor (Warm Springs, Fremont, Union City, South Hayward, Hayward, Bay Fair, San Leandro, Coliseum, Fruitvale, Lake Merritt, West Oakland, downtown Oakland…), park, take BART, walk to the office.
@@ -12,14 +13,15 @@ A phone web app that answers "how do I get to work right now?" or "how do I get 
 - **Ranking**: Leave now / Leave at → earliest arrival. Arrive by → latest you can leave. The same train boarded at different stations counts as one option ("Same train also boards at Fremont, leave 7:37"), so the top 3 are three real choices.
 - **Trip home**: tap **Taking this** in the morning and the app remembers which station your car is at, then plans the evening around that station: walk to BART, train, 3 min to the car, drive home.
 - **On a train, live ETA**: open the **On a train** tab (a green dot on it means a ride you tapped **Taking this** on is under way). It works out which train you're on from where you got on and when (the train you tapped **Taking this** on, or a guess from your places, which you can change). It finds that train in BART's route timetable, then spots it on the live departure boards at the next stops ahead. That gives how late it's actually running, and the app turns it into your arrival at the station, any transfer (warns if you'll miss it and gives the next train), and the time you reach the door after the walk or drive. It shows "Live" when the train was found on a board and "Schedule only" when it wasn't. It refreshes every 45 s and opens by itself if you launch the app mid-ride.
-- **Simpler planner**: the top line ("To Work · leave now", from Home) is the whole form; tap **Change** to pick another place, start, or leave-at/arrive-by time, and it re-plans as you change things. Only the best option is a full card; its steps and fare sit under **Details**, and the other options are one-line rows you tap to open. **Taking this** on a trip leaving within the hour opens that station's live board, and on the board you can tap a train ("On this one? Tap for live ETA") to start following it in **On a train**. There, the station and train pickers sit under **Wrong train? Change it**.
+- **Compare routes**. On larger screens, **Trip details** stays beside the results. On a phone, tap **Change** to edit a route or the two arrows beside it to reverse the trip. Tap the active navigation tab to return to the top. The planner updates as you make changes. Expand **Details** for steps and fares, or open another option to compare it.
+- **Follow a trip**. **Live board** opens the first station’s departures. Choosing **Taking this** for a trip leaving within the hour also opens the board. Select **Track this train** to see your ETA in **On a train**.
 - **Live data**: BART schedules and real-time departures (shows "leaves in 4 min · running 3 min late") and BART service advisories.
 
 ## At a station
 
 Tap **At a station** (or long-press the home-screen icon on Android → Station). Once you've allowed location with **Locate me**, the app opens this view on its own whenever you're within about 350 m of a BART station. You can turn that off in Settings.
 
-- **I'm at**: your station. Locate me finds the nearest one, and the app remembers the last one you used.
+- **Your station**. **Locate me** finds the nearest one, and the app remembers the last one you used.
 - **Going to**: the default is smart. At a station near Work it assumes Home, otherwise Work.
 - **Get off at**: for Work, your preferred station for that place, else the nearest. For Home, the station your car is at today (from "Taking this" in the morning), then your preferred park-and-ride station, then other corridor stations.
 - **Your trains**: live countdowns for trains that get you there. Each one shows line, platform, number of cars, whether it's running late, direct or "change at Bay Fair to the Orange line", arrival at your stop, and arrival at the door (walk, or 3 min to the car plus the drive). Later trains come from the schedule and are marked "sched".
@@ -29,7 +31,7 @@ Tap **At a station** (or long-press the home-screen icon on Android → Station)
 
 ## Drive times
 
-- **Default, no setup**: road time from OpenStreetMap routing (OSRM), times a weekday traffic curve (heavier northbound in the morning and southbound in the evening). These are estimates; Settings has a "traffic pessimism" knob to tune them.
+- **Default, no setup**: road time from OpenStreetMap routing (OSRM), times a weekday traffic curve (heavier northbound in the morning and southbound in the evening). Adjust estimates with **Traffic multiplier** in Settings.
 - **Live traffic (recommended)**: paste a Google Maps JavaScript API key into Settings. Drive legs then use Google's live traffic. Setup:
   1. Go to console.cloud.google.com, create a project, enable **Maps JavaScript API**.
   2. Create an API key and restrict it to **HTTP referrers** = your app's URL.
@@ -39,7 +41,9 @@ Tap **At a station** (or long-press the home-screen icon on Android → Station)
 
 | File | What |
 |---|---|
-| `index.html` | The whole app (HTML, CSS, JS) |
+| `index.html` | App markup, controls and JavaScript |
+| `app.css` | Responsive layout, light and dark themes |
+| `bay.svg` | Bay Area illustration |
 | `manifest.webmanifest`, `icon-*.png` | Home-screen install |
 | `sw.js` | Offline app shell (live data always comes from the network) |
 | `SETUP-LINK.txt` | Your personal link to load your addresses (git-ignored, don't publish) |
